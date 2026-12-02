@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { ChatStats } from '@/lib/stats';
+import type { ChatStats } from '@/lib/model';
 import { fmt, short, winnerLabel } from '@/lib/copy';
 
 const RECEIPT_FONT = 'Nanum Gothic Coding';
@@ -35,7 +35,7 @@ async function receiptFontCss(text: string): Promise<string> {
 
 // 마지막 카드: 감열지 영수증. "영수증 뽑기"를 누르면 프린터에서 출력되는 연출 뒤 PNG로 저장한다.
 export default function Ending({ s, onReplay, onRestart }: { s: ChatStats; onReplay: () => void; onRestart: () => void }) {
-  const year = s.monthly[0]?.month.slice(0, 4) ?? '2026';
+  const year = String(s.year);
   const root = useRef<HTMLDivElement>(null);
   const receipt = useRef<HTMLDivElement>(null);
   // 이미지로 뽑을 때는 cqw를 쓸 수 없어서, 프레임 폭의 1%를 px로 환산한 값(u)으로 영수증을 그린다.

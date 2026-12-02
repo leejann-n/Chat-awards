@@ -1,19 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import type { Award, ChatStats } from '@/lib/stats';
+import type { Award, ChatStats } from '@/lib/model';
+import { AWARD_BY_ID } from '@/lib/awards';
 import type { AiQuote, AiResult, AiTitle } from '@/lib/ai';
-import { AWARD_COPY, fmt, nameSize, short, winnerLabel } from '@/lib/copy';
+import { fmt, nameSize, short, winnerLabel } from '@/lib/copy';
 import Confetti from './Confetti';
 import Trophy from './Trophy';
 import Ending from './Ending';
 import { Quotes, Titles } from './AiCards';
+import { Events, GraphCard, PersonaCard, Quiet, StreakCard } from './StoryCards';
 
 type CardDef =
   | { k: 'open' }
   | { k: 'busiest' }
   | { k: 'heat' }
   | { k: 'words' }
+  | { k: 'events' }
+  | { k: 'quiet' }
+  | { k: 'streak' }
+  | { k: 'graph' }
+  | { k: 'persona'; i: number }
   | { k: 'award'; a: Award & { winner: NonNullable<Award['winner']> } }
   | { k: 'quotes'; items: AiQuote[]; offset: number }
   | { k: 'titles'; items: AiTitle[] }
@@ -57,8 +64,8 @@ function participantLine(s: ChatStats): string {
 }
 
 /* ── 오프닝 ─────────────────────────────── */
-function Opening({ s }: { s: ChatStats }) {
-  const year = s.monthly[0]?.month.slice(0, 4) ?? '2026';
+function Opening({ s, onYear }: { s: ChatStats; onYear: (y: number) => void }) {
+  const year = s.year;
   const n = useCountUp(s.totalMessages, 2200);
   const len = fmt(s.totalMessages).length;
   const size = len <= 5 ? 25 : len <= 7 ? 19 : 14;
@@ -74,6 +81,16 @@ function Opening({ s }: { s: ChatStats }) {
         <br />
         {participantLine(s)}
       </p>
+      {s.years.length > 1 && (
+        <div className="years" onClick={(e) => e.stopPropagation()}>
+          <span>어느 해로 볼까요?</span>
+          {s.years.map((y) => (
+            <button key={y.year} type="button" className={y.year === s.year ? 'on' : ''} onClick={() => onYear(y.year)} aria-pressed={y.year === s.year}>
+              {y.year}년 <small>{fmt(y.count)}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <p className="tap-hint">화면을 탭하면 시상식이 시작됩니다</p>
     </div>
   );
@@ -194,7 +211,8 @@ function valueText(a: Award, v: number) {
 
 function AwardCard({ a, skipRef }: { a: Extract<CardDef, { k: 'award' }>['a']; skipRef: SkipRef }) {
   const [phase, setPhase] = useState(0); // 0 상 이름 · 1 "수상자는…" · 2 북소리 · 3 공개
-  const copy = AWARD_COPY[a.id];
+  const def = AWARD_BY_ID.get(a.id)!;
+  const theme = def.theme;
 
   useEffect(() => {
     const t = [
@@ -225,12 +243,16 @@ function AwardCard({ a, skipRef }: { a: Extract<CardDef, { k: 'award' }>['a']; s
   const count = useCountUp(a.winner.value, 1100, 1200, dec);
 
   return (
-    <div className={`screen card award${done ? ' done' : ''}`}>
+    <div
+      className={`screen card award a-${theme.anim}${done ? ' done' : ''}`}
+      style={{ ['--spot' as string]: theme.spot, ['--glow' as string]: theme.glow }}
+    >
+      <div className="mark" aria-hidden>{theme.watermark}</div>
       {done && <div className="spot" aria-hidden />}
       {done && <Confetti />}
       <div className="emoji" aria-hidden>{a.emoji}</div>
       <h2 className="serif gold-text title">{a.title}</h2>
-      {!done && <p className="crit">{copy.crit}</p>}
+      {!done && <p className="crit">{def.crit}</p>}
 
       <div className="award-body">
         {!done && phase >= 1 && <p className="who">수상자는…</p>}
@@ -244,7 +266,9 @@ function AwardCard({ a, skipRef }: { a: Extract<CardDef, { k: 'award' }>['a']; s
               <span className="num gold-text">{count}</span>
               <span className="unit">{a.unit}</span>
             </div>
-            <p className="toast">{copy.toast(label, text)}</p>
+            {a.detail && <p className="detail">{a.detail}</p>}
+            <p className="toast">{def.toast(label, text)}</p>
+            {a.special && <p className="special">{a.special}</p>}
             {runnersUp.length > 0 && (
               <div className="runners">
                 {runnersUp.map((e, i) => (
@@ -260,15 +284,22 @@ function AwardCard({ a, skipRef }: { a: Extract<CardDef, { k: 'award' }>['a']; s
 }
 
 /* ── 스토리 뷰어 ───────────────────────── */
-export default function Ceremony({ stats, ai, onRestart }: { stats: ChatStats; ai: AiResult | null; onRestart: () => void }) {
+export default function Ceremony({ stats, ai, onRestart, onYear }: { stats: ChatStats; ai: AiResult | null; onRestart: () => void; onYear: (y: number) => void }) {
   const cards = useMemo<CardDef[]>(() => {
     const list: CardDef[] = [{ k: 'open' }];
     if (stats.busiestDay) list.push({ k: 'busiest' });
     list.push({ k: 'heat' });
     if (stats.topWords.length) list.push({ k: 'words' });
-    for (const a of stats.awards) {
-      if (a.winner) list.push({ k: 'award', a: a as Award & { winner: NonNullable<Award['winner']> } });
-    }
+    if (stats.events.length) list.push({ k: 'events' });
+    if (stats.quiet) list.push({ k: 'quiet' });
+    if (stats.streak) list.push({ k: 'streak' });
+    const won = stats.awards.filter((a) => a.winner) as (Award & { winner: NonNullable<Award['winner']> })[];
+    const person = won.filter((a) => AWARD_BY_ID.get(a.id)?.spreadable);
+    const relation = won.filter((a) => !AWARD_BY_ID.get(a.id)?.spreadable);
+    for (const a of person) list.push({ k: 'award', a });
+    for (const a of relation) list.push({ k: 'award', a });
+    if (stats.graph) list.push({ k: 'graph' });
+    stats.personas.forEach((_, i) => list.push({ k: 'persona', i }));
     // AI 카드는 결과가 있을 때만 들어간다 (키 없음·호출 실패 시 조용히 빠짐)
     if (ai?.quotes.length) {
       list.push({ k: 'quotes', items: ai.quotes.slice(0, 3), offset: 0 });
@@ -310,10 +341,15 @@ export default function Ceremony({ stats, ai, onRestart }: { stats: ChatStats; a
       <div className="bars" aria-hidden>
         {cards.map((_, i) => <i key={i} className={i < idx ? 'on' : i === idx ? 'cur' : ''} />)}
       </div>
-      {card.k === 'open' && <Opening key={idx} s={stats} />}
+      {card.k === 'open' && <Opening key={idx} s={stats} onYear={onYear} />}
       {card.k === 'busiest' && <Busiest key={idx} s={stats} />}
       {card.k === 'heat' && <Heat key={idx} s={stats} />}
       {card.k === 'words' && <Words key={idx} s={stats} />}
+      {card.k === 'events' && <Events key={idx} items={stats.events} />}
+      {card.k === 'quiet' && stats.quiet && <Quiet key={idx} q={stats.quiet} />}
+      {card.k === 'streak' && stats.streak && <StreakCard key={idx} s={stats.streak} />}
+      {card.k === 'graph' && stats.graph && <GraphCard key={idx} g={stats.graph} />}
+      {card.k === 'persona' && <PersonaCard key={idx} p={stats.personas[card.i]} stats={stats} />}
       {card.k === 'award' && <AwardCard key={idx} a={card.a} skipRef={skipRef} />}
       {card.k === 'quotes' && <Quotes key={idx} items={card.items} offset={card.offset} />}
       {card.k === 'titles' && <Titles key={idx} items={card.items} />}

@@ -101,7 +101,8 @@ button { font-family: inherit; cursor: pointer; }
 }
 .loading .line { font-size: 5.4cqw; line-height: 1.5; padding: 0 10cqw; min-height: 17cqw; animation: fadein 0.5s both; word-break: keep-all; }
 .meter { width: 52cqw; height: 0.9cqw; background: rgba(247, 236, 214, 0.14); border-radius: 9px; overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--gold); animation: fill 2.8s ease-in-out forwards; }
+.meter i { display: block; height: 100%; background: var(--gold); transition: width 0.25s linear; }
+.load-label { font-size: 3.4cqw; color: var(--dim); font-variant-numeric: tabular-nums; }
 @keyframes fill { from { width: 0 } to { width: 100% } }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes fadein { from { opacity: 0; transform: translateY(1.5cqw) } to { opacity: 1; transform: none } }
@@ -154,12 +155,12 @@ button { font-family: inherit; cursor: pointer; }
 
 .spot {
   position: absolute; top: 0; left: 0; right: 0; height: 100%; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 240, 190, 0.5), rgba(255, 240, 190, 0.06) 80%, transparent);
+  background: linear-gradient(180deg, rgb(var(--spot, 255 240 190) / 0.5), rgb(var(--spot, 255 240 190) / 0.06) 80%, transparent);
   clip-path: polygon(38% 0, 62% 0, 108% 100%, -8% 100%);
   animation: spot 1.1s both;
 }
 @keyframes spot { 0% { opacity: 0 } 18% { opacity: 0.9 } 28% { opacity: 0.2 } 42% { opacity: 1 } 100% { opacity: 0.85 } }
-.award.done::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40%; z-index: 0; background: radial-gradient(60% 50% at 50% 100%, rgba(244, 222, 157, 0.28), transparent); }
+.award.done::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40%; z-index: 0; background: radial-gradient(60% 50% at 50% 100%, rgb(var(--glow, 244 222 157) / 0.28), transparent); }
 
 .trophy { width: 22cqw; animation: drop 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; filter: drop-shadow(0 0 5cqw rgba(244, 222, 157, 0.55)); }
 @keyframes drop { from { transform: translateY(-60cqw) scale(0.5) rotate(-12deg); opacity: 0 } 60% { opacity: 1 } to { transform: none } }
@@ -236,3 +237,86 @@ button { font-family: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* ── 상별 연출 테마 (스포트라이트 색 + 등장 방식) ───────────────── */
+.mark { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); font-size: 70cqw; line-height: 1; opacity: 0.06; z-index: 0; pointer-events: none; white-space: nowrap; filter: grayscale(0.3); }
+.award.done .mark { opacity: 0.1; transition: opacity 0.8s; }
+.a-zoom .winner { animation: zoomin 0.7s 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both, shake 0.5s 1.1s both; }
+.a-drop .winner { animation: dropin 0.75s 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.a-flip .winner { animation: flipin 0.8s 0.45s cubic-bezier(0.2, 1.1, 0.4, 1) both; transform-origin: 50% 100%; }
+.a-blur .winner { animation: blurin 1.1s 0.45s ease-out both; }
+@keyframes zoomin { from { transform: scale(0.2) rotate(-8deg); opacity: 0 } 70% { transform: scale(1.12) rotate(2deg) } to { transform: none; opacity: 1 } }
+@keyframes dropin { from { transform: translateY(-40cqw); opacity: 0 } 60% { opacity: 1 } to { transform: none } }
+@keyframes flipin { from { transform: perspective(60cqw) rotateX(-90deg); opacity: 0 } to { transform: perspective(60cqw) rotateX(0); opacity: 1 } }
+@keyframes blurin { from { transform: scale(1.4); opacity: 0; filter: blur(14px); letter-spacing: 3cqw } to { transform: none; opacity: 1; filter: none; letter-spacing: 0 } }
+.a-drop .trophy { animation-duration: 0.5s; }
+.detail { margin: 2cqw 0 0; font-size: 3.2cqw; color: var(--gold-hi); animation: fadein 0.6s 1.4s both; }
+.special { margin: 3cqw 0 0; padding: 1.6cqw 3.4cqw; font-size: 3.1cqw; line-height: 1.5; border: 1px dashed rgba(217, 178, 90, 0.6); border-radius: 99px; color: var(--gold-hi); animation: fadein 0.7s 2.4s both; }
+.winner { text-wrap: balance; }
+
+/* ── 오프닝: 연도 선택 ─────────────────── */
+.years { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2cqw; margin-top: 5cqw; animation: fadein 0.7s 1.4s both; }
+.years span { width: 100%; font-size: 3.2cqw; color: var(--dim); }
+.years button { font-size: 3.6cqw; padding: 1.6cqw 3.6cqw; border-radius: 99px; background: transparent; color: var(--ivory); border: 1px solid rgba(217, 178, 90, 0.5); }
+.years button small { opacity: 0.6; margin-left: 0.6cqw; }
+.years button.on { background: var(--gold); color: #2a0e06; border-color: var(--gold); font-weight: 700; }
+
+/* ── 올해의 사건 ───────────────────────── */
+.events { list-style: none; padding: 0; margin: 2cqw 0 0; width: 100%; display: flex; flex-direction: column; gap: 2.6cqw; text-align: left; }
+.events li { display: grid; grid-template-columns: 8cqw 1fr; gap: 2.5cqw; padding: 2.4cqw 3cqw; border-radius: 1.6cqw; background: rgba(247, 236, 214, 0.06); border-left: 0.7cqw solid var(--gold); animation: fadein 0.6s both; }
+.ev-rk { font-size: 7cqw; font-weight: 900; color: var(--gold); line-height: 1; align-self: center; text-align: center; }
+.ev-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2cqw; }
+.ev-head b { font-size: 5.2cqw; }
+.ev-head span { font-size: 3cqw; color: var(--dim); }
+.ev-head em { font-style: normal; font-size: 3.2cqw; margin-left: auto; color: var(--gold-hi); }
+.ev-sub { margin: 0.8cqw 0 0; font-size: 3.1cqw; color: var(--dim); }
+.ev-sub b { color: var(--ivory); font-weight: 600; }
+.ev-words { margin: 1.2cqw 0 0; display: flex; flex-wrap: wrap; gap: 1.2cqw; }
+.ev-words i { font-style: normal; font-size: 3cqw; padding: 0.4cqw 2cqw; border-radius: 99px; background: rgba(217, 178, 90, 0.18); color: var(--gold-hi); }
+
+/* ── 가장 조용했던 기간 ─────────────────── */
+.quiet .flake { font-size: 14cqw; animation: fadein 1s both, float 4s ease-in-out infinite alternate; }
+@keyframes float { to { transform: translateY(-2cqw) rotate(8deg) } }
+.compare { width: 100%; margin-top: 6cqw; display: flex; flex-direction: column; gap: 2.4cqw; font-size: 3.4cqw; }
+.compare div { display: grid; grid-template-columns: 17cqw 1fr 14cqw; align-items: center; gap: 2cqw; text-align: left; }
+.compare span { color: var(--dim); }
+.compare b { text-align: right; font-variant-numeric: tabular-nums; }
+.compare i { display: block; height: 3.2cqw; width: var(--w); background: var(--gold); border-radius: 99px; transform-origin: left; animation: sweep 1s 1.5s both; }
+.compare .cold i { background: #9ec9ff; }
+
+/* ── 가장 길게 이어진 대화 ───────────────── */
+.streak-big { font-size: 20cqw; line-height: 1.1; font-weight: 900; }
+.streak-big small { font-size: 7cqw; margin: 0 1.4cqw 0 0.6cqw; font-weight: 600; }
+.pulse { display: flex; align-items: center; gap: 1cqw; height: 16cqw; margin-top: 6cqw; }
+.pulse i { width: 1.6cqw; height: 100%; border-radius: 99px; background: var(--gold); animation: wave 1.2s ease-in-out infinite alternate; transform: scaleY(0.2); }
+@keyframes wave { to { transform: scaleY(1) } }
+
+/* ── 관계 그래프 ───────────────────────── */
+.graph { width: 100%; height: auto; margin: 1cqw 0; overflow: visible; }
+.graph .edge { stroke: rgba(247, 236, 214, 0.34); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.9s both; }
+.graph .edge.gold { stroke: var(--gold-hi); filter: drop-shadow(0 0 1.6px rgba(244, 222, 157, 0.9)); }
+.graph .node { animation: pop 0.5s both; transform-box: fill-box; transform-origin: center; }
+.graph .node circle { fill: var(--velvet); stroke: var(--gold); stroke-width: 0.9; }
+.graph .node text { fill: var(--ivory); font-size: 4.6px; font-family: var(--sans); font-weight: 500; }
+@keyframes draw { to { stroke-dashoffset: 0 } }
+@keyframes pop { from { transform: scale(0); opacity: 0 } to { transform: none; opacity: 1 } }
+
+/* ── 개성 카드 ─────────────────────────── */
+.persona { gap: 1.4cqw; padding-top: 12cqw; padding-bottom: 8cqw; justify-content: flex-start; }
+.p-name { font-size: 15cqw; margin: 0; line-height: 1.15; }
+.p-sec { width: 100%; text-align: left; margin-top: 3.2cqw; padding-top: 2.6cqw; border-top: 1px solid rgba(217, 178, 90, 0.25); }
+.p-sec h3 { margin: 0 0 1.6cqw; font-size: 3.2cqw; font-weight: 500; color: var(--dim); }
+.p-chips { margin: 0; display: flex; flex-wrap: wrap; gap: 1.8cqw; }
+.p-chips i { font-style: normal; font-family: var(--serif); font-weight: 600; font-size: 5cqw; padding: 0.8cqw 3cqw; border-radius: 99px; border: 1px solid rgba(217, 178, 90, 0.6); color: var(--gold-hi); }
+.p-note { margin: 0; font-size: 3.6cqw; }
+.p-line { margin: 0; display: flex; align-items: baseline; gap: 2.4cqw; flex-wrap: wrap; }
+.p-line b { font-size: 5.2cqw; }
+.p-line span { font-size: 3.5cqw; color: var(--dim); }
+.p-hours { display: flex; align-items: flex-end; gap: 0.6cqw; height: 13cqw; margin-bottom: 1cqw; }
+.p-hours i { flex: 1; background: rgba(217, 178, 90, 0.35); border-radius: 0.6cqw 0.6cqw 0 0; }
+.p-hours i.peak { background: var(--gold-hi); box-shadow: 0 0 10px rgba(244, 222, 157, 0.6); }
+.p-axis { display: flex; justify-content: space-between; font-size: 2.6cqw; color: var(--dim); margin-bottom: 1.6cqw; }
+.p-axis.two { font-size: 3cqw; }
+.p-gauge { height: 3.4cqw; border-radius: 99px; background: rgba(158, 201, 255, 0.4); overflow: hidden; margin-bottom: 1cqw; }
+.p-gauge i { display: block; height: 100%; background: var(--gold); border-radius: 99px 0 0 99px; }

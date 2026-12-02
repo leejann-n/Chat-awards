@@ -103,6 +103,47 @@ function textFor(p) {
   }
 }
 
+// 사람별 말버릇: 말 끝이나 앞에 자주 붙인다 (말버릇 분석 확인용)
+const PHRASES = {
+  night: ['ㄹㅇ', '개웃기네', '아 근데'],
+  laugh: ['미친', '실화냐', 'ㅇㅈ'],
+  long: ['솔직히', '정리하면', '예산'],
+  photo: ['사진각', '맛있겠다', '인생샷'],
+  quiet: ['ㅇㅋ', '오키', 'ㅇㅇ'],
+};
+const PHRASE_RATE = { night: 0.5, laugh: 0.5, long: 0.55, photo: 0.5, quiet: 0.7 };
+
+// 사건이 있었던 날: 그날만 대화량이 폭증하고 특정 단어가 자주 나온다 (월은 0부터)
+const EVENTS = [
+  { m: 2, d: 14, n: 9, words: ['화이트데이', '사탕', '초콜릿'] },
+  { m: 4, d: 2, n: 11, words: ['제주도', '렌트카', '비행기'] },
+  { m: 6, d: 19, n: 10, words: ['태풍', '정전', '대피'] },
+  { m: 11, d: 25, n: 12, words: ['크리스마스', '케이크', '트리'] },
+];
+const MARATHON = { m: 8, d: 12, words: ['월드컵', '역전골', '수비'] }; // 5시간 넘게 이어진 중계 수다
+let eventWords = null;
+
+function eventText() {
+  const w = pick(eventWords);
+  return pick([
+    () => `${withJosa(w)} 어떻게 됐어?`,
+    () => `${w} 때문에 정신이 없다`,
+    () => `와 ${w} 실화냐`,
+    () => `${w} 얘기 들었어?`,
+    () => `다들 ${w} 봤지`,
+    () => `${w} 진짜 난리다`,
+  ])();
+}
+
+function say(p) {
+  let t = eventWords && chance(0.7) ? eventText() : textFor(p);
+  if (!t.includes('\n') && chance(PHRASE_RATE[p])) {
+    const ph = pick(PHRASES[p]);
+    t = chance(0.5) ? `${ph} ${t}` : `${t} ${ph}`;
+  }
+  return t;
+}
+
 // 사람별 가중치 (발화 확률)와 답장 딜레이(초)
 const WEIGHT = { night: 2.1, laugh: 1.7, photo: 1.2, long: 0.6, quiet: 0.45 };
 const DELAY = {
@@ -110,11 +151,13 @@ const DELAY = {
   photo: () => between(60, 500), quiet: () => between(3, 25),
 };
 
-function weightedPick(w, exclude) {
-  const ks = Object.keys(w).filter((k) => k !== exclude || chance(0.2));
-  const total = ks.reduce((s, k) => s + w[k], 0);
+// 관계 설계: 민준↔서연은 서로 바로 받아치는 단짝, 도현은 하윤에게만 자꾸 반응하고 하윤은 도현에게 반응하지 않는다.
+function weightedPick(w, exclude, prev) {
+  const ks = Object.keys(w).filter((k) => (k !== exclude || chance(0.2)) && !(prev === 'quiet' && k === 'photo'));
+  const boost = (k) => ((prev === 'night' && k === 'laugh') || (prev === 'laugh' && k === 'night') ? 3 : 1);
+  const total = ks.reduce((s, k) => s + w[k] * boost(k), 0);
   let r = rnd() * total;
-  for (const k of ks) { r -= w[k]; if (r <= 0) return k; }
+  for (const k of ks) { r -= w[k] * boost(k); if (r <= 0) return k; }
   return ks[0];
 }
 
@@ -128,7 +171,8 @@ function makeMessage(who, t) {
   else if (who === 'laugh') kind = r < 0.2 ? 'emoticon' : r < 0.23 ? 'photo' : 'text';
   else if (who === 'quiet') kind = r < 0.05 ? 'deleted' : r < 0.07 ? 'photo' : r < 0.1 ? 'emoticon' : 'text';
   else kind = r < 0.004 ? 'deleted' : r < 0.05 ? 'photo' : r < 0.1 ? 'emoticon' : 'text';
-  add(t, who, kind, kind === 'text' ? textFor(who) : '');
+  add(t, who, kind, kind === 'text' ? say(who) : '');
+  if (who === 'photo' && chance(0.55)) add(t + between(5, 40) * 1000, 'quiet', 'text', say('quiet')); // 도현의 짝사랑 반응
 }
 
 function session(day, hour, minute, starterWeights, bodyWeights, tail) {
@@ -136,15 +180,38 @@ function session(day, hour, minute, starterWeights, bodyWeights, tail) {
   const n = between(3, 11);
   let prev = null;
   for (let i = 0; i < n; i++) {
-    const who = i === 0 ? weightedPick(starterWeights) : weightedPick(bodyWeights, prev);
+    const who = i === 0 ? weightedPick(starterWeights) : weightedPick(bodyWeights, prev, prev);
     if (i > 0) t += DELAY[who]() * 1000;
     makeMessage(who, t);
     prev = who;
+  }
+  if (chance(0.35)) { // 민준·서연 단짝 핑퐁
+    let a = 'night', b = 'laugh';
+    for (let i = between(4, 9); i > 0; i--) {
+      t += between(8, 50) * 1000;
+      add(t, a, 'text', say(a));
+      [a, b] = [b, a];
+    }
   }
   if (tail && chance(0.45)) { // 사진 올리고 대화가 끊기는 패턴
     t += DELAY.photo() * 1000;
     add(t, 'photo', 'photo');
   }
+}
+
+// 5시간 넘게 이어지는 중계 수다 (연속 대화 기록)
+function marathon() {
+  eventWords = MARATHON.words;
+  let t = new Date(2026, MARATHON.m, MARATHON.d, 14, 0, 0).getTime();
+  const end = new Date(2026, MARATHON.m, MARATHON.d, 19, 40, 0).getTime();
+  let prev = null;
+  while (t < end) {
+    const who = weightedPick(WEIGHT, prev, prev);
+    makeMessage(who, t);
+    prev = who;
+    t += between(20, 150) * 1000;
+  }
+  eventWords = null;
 }
 
 // 입장 메시지
@@ -155,19 +222,36 @@ for (const [i, w] of Object.keys(NAMES).entries()) join(new Date(2026, 0, 1, 10,
 msgs.push({ t: new Date(2026, 5, 14, 11, 0), who: 'quiet', kind: 'leave' });
 msgs.push({ t: new Date(2026, 5, 14, 11, 20), who: 'quiet', kind: 'join' });
 
+// 2025년 12월 말 조금: 연도 선택 화면 확인용 (기본은 메시지가 더 많은 2026년)
+for (let dd = 26; dd <= 31; dd++) {
+  for (let s = 0; s < 3; s++) {
+    let t = new Date(2025, 11, dd, 19 + s, between(0, 50), 0).getTime();
+    let prev = null;
+    for (let i = 0; i < between(3, 6); i++) {
+      const who = weightedPick(WEIGHT, prev, prev);
+      t += DELAY[who]() * 1000;
+      add(t, who, 'text', say(who));
+      prev = who;
+    }
+  }
+}
+
 for (let d = new Date(2026, 0, 1); d.getFullYear() === 2026; d.setDate(d.getDate() + 1)) {
   const day = { m: d.getMonth(), d: d.getDate() };
-  const dayNum = d.getDate();
-  if (chance(0.08)) continue; // 조용한 날
-  const hot = [3, 17, 25].includes(dayNum) && d.getMonth() === 11; // 연말 폭주
-  const bodyW = WEIGHT;
+  const ev = EVENTS.find((e) => e.m === day.m && e.d === day.d);
+  if (day.m === MARATHON.m && day.d === MARATHON.d) { marathon(); continue; }
+  const quietWeek = day.m === 3 && day.d >= 8 && day.d <= 14; // 4월 둘째 주: 찬바람
+  if (quietWeek) { if (chance(0.3)) session(day, 21, between(0, 59), WEIGHT, WEIGHT, false); continue; }
+  if (!ev && chance(0.08)) continue; // 조용한 날
+  eventWords = ev ? ev.words : null;
   // 아침: 지호가 대화를 여는 경우가 많다
-  if (chance(0.8)) session(day, 7, between(30, 59), { long: 14, laugh: 1, night: 1, photo: 1, quiet: 0.3 }, bodyW, false);
-  if (chance(0.3)) session(day, 12, between(0, 40), { laugh: 2, night: 1, photo: 2, long: 1, quiet: 1 }, bodyW, false);
-  if (chance(0.85)) session(day, between(19, 21), between(0, 59), { laugh: 2, night: 1, photo: 2, long: 1, quiet: 1 }, bodyW, true);
-  if (chance(hot ? 1 : 0.2)) session(day, between(0, 3), between(0, 40), { night: 7, laugh: 1, long: 0.3, photo: 0.3, quiet: 0.2 },
+  if (chance(0.8)) session(day, 7, between(30, 59), { long: 14, laugh: 1, night: 1, photo: 1, quiet: 0.3 }, WEIGHT, false);
+  if (chance(0.3)) session(day, 12, between(0, 40), { laugh: 2, night: 1, photo: 2, long: 1, quiet: 1 }, WEIGHT, false);
+  if (chance(0.85)) session(day, between(19, 21), between(0, 59), { laugh: 2, night: 1, photo: 2, long: 1, quiet: 1 }, WEIGHT, true);
+  if (chance(0.2)) session(day, between(0, 3), between(0, 40), { night: 7, laugh: 1, long: 0.3, photo: 0.3, quiet: 0.2 },
     { night: 5, laugh: 1.2, photo: 0.3, long: 0.3, quiet: 0.1 }, false);
-  if (hot) for (let i = 0; i < 6; i++) session(day, between(9, 23), between(0, 59), WEIGHT, WEIGHT, false);
+  if (ev) for (let i = 0; i < ev.n; i++) session(day, between(9, 23), between(0, 59), WEIGHT, WEIGHT, false);
+  eventWords = null;
 }
 
 msgs.sort((a, b) => a.t - b.t);
