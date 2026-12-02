@@ -7,8 +7,11 @@ import { AI_KINDS, aiOff, aiStart, resolveSpeeches, runAi, type AiPick, type AiB
 import Landing from '@/components/Landing';
 import Loading from '@/components/Loading';
 import Ceremony from '@/components/Ceremony';
+import Device from '@/components/Device';
+import Lock from '@/components/Lock';
+import { device, useDevice } from '@/lib/device';
 
-type Stage = 'landing' | 'loading' | 'show';
+type Stage = 'landing' | 'loading' | 'lock' | 'show';
 // 단독 실행 HTML(scripts/build-standalone.mjs)에서는 서버가 없어 샘플을 내장하고 AI 심사를 끈다.
 const STANDALONE = process.env.NEXT_PUBLIC_STANDALONE === '1';
 const MIN_LOADING_MS = 1600; // 분석이 아무리 빨라도 연출상 이만큼은 로딩 화면을 보여준다
@@ -20,12 +23,18 @@ export default function Home() {
   const [stage, setStage] = useState<Stage>('landing');
   const [stats, setStats] = useState<ChatStats | null>(null);
   const [ai, setAi] = useState<AiState>(aiOff());
+  const locked = useDevice((s) => s.locked);
   const stopAi = useRef<(() => void) | null>(null);
   const wantsAiRef = useRef(false);
   const [error, setError] = useState('');
   const [room, setRoom] = useState('');
   const [progress, setProgress] = useState({ value: 0, label: '파일을 여는 중' });
   const analyzer = useRef<Analyzer | null>(null);
+
+  // 시상식 밖(업로드·로딩) 화면에서는 폰 안팎의 분위기를 오프닝 테마로
+  useEffect(() => {
+    if (stage === 'landing' || stage === 'loading') { device.setTheme('open'); device.setLive(''); device.setProgress(0); }
+  }, [stage]);
 
   useEffect(() => () => { stopAi.current?.(); analyzer.current?.dispose(); }, []);
 
@@ -66,7 +75,8 @@ export default function Home() {
       wantsAiRef.current = useAi;
       setAi(aiOff());
       setStats(result);
-      setStage('show');
+      device.lock();
+      setStage('lock'); // 잠금화면에서 시작 → 밀어서 입장하면 시상식(커튼 오프닝)
       // AI 심사는 켠 경우에만, 대화 원문이 아니라 용도별로 추린 일부만 보낸다.
       if (useAi) void startAi(a);
     } catch (e) {
@@ -89,23 +99,31 @@ export default function Home() {
     }
   }
 
+  const showLock = locked && !!stats && (stage === 'lock' || stage === 'show');
   return (
-    <main className="hall">
-      <div className="phone">
-        {stage === 'landing' && (
-          <Landing
-            error={error}
-            room={room}
-            onRoom={setRoom}
-            onFile={(f, useAi) => run(() => f.text(), useAi)}
-            onSample={(useAi) => run(loadSample, useAi)}
-          />
-        )}
-        {stage === 'loading' && <Loading value={progress.value} label={progress.label} />}
-        {stage === 'show' && stats && (
-          <Ceremony stats={stats} ai={ai} room={room} onRestart={() => { stopAi.current?.(); setAi(aiOff()); setStage('landing'); }} onYear={pickYear} />
-        )}
-      </div>
-    </main>
+    <Device
+      overlay={showLock ? (
+        <Lock
+          stats={stats!}
+          room={room}
+          onUnlock={() => setStage('show')}
+          onGone={() => device.unlock()}
+        />
+      ) : null}
+    >
+      {stage === 'landing' && (
+        <Landing
+          error={error}
+          room={room}
+          onRoom={setRoom}
+          onFile={(f, useAi) => run(() => f.text(), useAi)}
+          onSample={(useAi) => run(loadSample, useAi)}
+        />
+      )}
+      {stage === 'loading' && <Loading value={progress.value} label={progress.label} />}
+      {stage === 'show' && stats && (
+        <Ceremony stats={stats} ai={ai} room={room} onRestart={() => { stopAi.current?.(); setAi(aiOff()); setStage('landing'); }} onYear={pickYear} />
+      )}
+    </Device>
   );
 }

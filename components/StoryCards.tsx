@@ -11,41 +11,50 @@ const clock = (d: Date) => {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-/* ── 올해의 사건 ───────────────────────── */
+/* ── 올해의 사건: 호외 신문 ──────────────── */
+const stripDate = (t: string) => t.replace(/^\s*\d+월\s*\d+일\s*[—–:-]\s*/, '');
+
 export function Events({ items, ai }: { items: EventDay[]; ai?: { titles: Map<string, AiEventTitle>; loading: boolean } }) {
+  const year = items[0]?.date.slice(0, 4);
   return (
-    <div className="screen card">
-      <p className="serif gold-text rise" style={{ fontSize: '8cqw' }}>올해의 사건</p>
-      <p className="small dim rise" style={{ animationDelay: '0.2s' }}>
-        {ai?.loading ? '사건 제목을 짓는 중…' : '평소보다 유독 시끄러웠던 날'} TOP {items.length}
-      </p>
-      <ol className="events">
-        {items.map((e, i) => (
-          <li key={e.date} style={{ animationDelay: `${0.4 + i * 0.35}s` }}>
-            <span className="ev-rk serif">{i + 1}</span>
-            <div className="ev-main">
-              <div className="ev-head">
-                <b className="serif gold-text">{md(e.date)}</b>
-                <span>{WEEK[new Date(`${e.date}T00:00:00`).getDay()]}요일</span>
-                <em>{fmt(e.count)}개 · 평소의 {e.ratio}배</em>
-              </div>
-              {ai?.titles.get(e.date) ? (
-                <>
-                  <p className={`ev-title serif${ai.titles.get(e.date)!.confident ? '' : ' plain'}`}>{ai.titles.get(e.date)!.title.replace(/^\s*\d+월\s*\d+일\s*[—–:-]\s*/, '')}</p>
-                  <p className="ev-sub">{ai.titles.get(e.date)!.summary}</p>
-                </>
-              ) : (
-                <p className="ev-sub">
-                  제일 많이 말한 사람 <b>{short(e.topSpeaker.name, 8)}</b> ({e.topSpeaker.count}개)
-                </p>
-              )}
-              {e.words.length > 0 && (
-                <p className="ev-words">{e.words.map((w) => <i key={w}>#{short(w, 8)}</i>)}</p>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
+    <div className="screen card paper-card">
+      <article className="sheet">
+        <header className="np-mast">
+          <span className="np-extra serif" aria-hidden>號外</span>
+          <div>
+            <p className="np-name serif">단톡방 일보</p>
+            <p className="np-ed">{year}년 특집 · 올해의 사건</p>
+          </div>
+        </header>
+        <div className="np-rule" aria-hidden />
+        <h2 className="np-headline serif">
+          {ai?.loading ? '사건 제목을 짓는 중…' : <>평소보다 유독 시끄러웠던 날 <span style={{ whiteSpace: 'nowrap' }}>TOP {items.length}</span></>}
+        </h2>
+        <ol className="np-list">
+          {items.map((e, i) => {
+            const t = ai?.titles.get(e.date);
+            return (
+              <li key={e.date} style={{ animationDelay: `${0.4 + i * 0.3}s` }}>
+                <span className="np-no serif" aria-hidden>{i + 1}</span>
+                <div className="np-art">
+                  <p className="np-dateline">
+                    <b>{md(e.date)}</b> {WEEK[new Date(`${e.date}T00:00:00`).getDay()]}요일 · {fmt(e.count)}개 · 평소의 {e.ratio}배
+                  </p>
+                  {t ? (
+                    <>
+                      <h3 className={`np-title serif${t.confident ? '' : ' plain'}`}>{stripDate(t.title)}</h3>
+                      <p className="np-by">{t.summary}</p>
+                    </>
+                  ) : (
+                    <p className="np-by">제일 많이 말한 사람 <b>{short(e.topSpeaker.name, 8)}</b> ({e.topSpeaker.count}개)</p>
+                  )}
+                  {e.words.length > 0 && <p className="np-tags">{e.words.map((w) => <i key={w}>#{short(w, 8)}</i>)}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </article>
     </div>
   );
 }
@@ -54,17 +63,27 @@ export function Events({ items, ai }: { items: EventDay[]; ai?: { titles: Map<st
 export function Quiet({ q }: { q: QuietSpell }) {
   const pct = Math.max(3, Math.round((q.count / Math.max(1, q.normalWeek)) * 100));
   return (
-    <div className="screen card quiet">
-      <div className="flake rise" aria-hidden>❄️</div>
-      <p className="serif rise" style={{ fontSize: '5.4cqw', fontWeight: 600, animationDelay: '0.2s' }}>단톡방이 가장 조용했던 기간은</p>
-      <div className="serif gold-text date-big rise" style={{ animationDelay: '0.5s' }}>{q.label}</div>
-      <p className="serif rise" style={{ fontSize: '4.4cqw', fontWeight: 600, animationDelay: '0.9s' }}>
-        {md(q.start)} ~ {md(q.end)}, 단톡방에 찬바람이 불었습니다
-      </p>
-      <div className="compare rise" style={{ animationDelay: '1.3s' }}>
-        <div><span>평소 한 주</span><i style={{ ['--w' as string]: '100%' }} /><b>{fmt(q.normalWeek)}개</b></div>
-        <div className="cold"><span>이 주</span><i style={{ ['--w' as string]: `${pct}%` }} /><b>{fmt(q.count)}개</b></div>
-      </div>
+    <div className="screen card paper-card quiet">
+      <article className="sheet">
+        <header className="np-mast">
+          <span className="np-extra serif" aria-hidden>속보</span>
+          <div>
+            <p className="np-name serif">단톡방 일보</p>
+            <p className="np-ed">한파 특보</p>
+          </div>
+        </header>
+        <div className="np-rule" aria-hidden />
+        <div className="flake rise" aria-hidden>❄️</div>
+        <p className="np-headline serif rise" style={{ animationDelay: '0.2s' }}>단톡방이 가장 조용했던 기간은</p>
+        <div className="serif date-big np-big rise" style={{ animationDelay: '0.5s' }}>{q.label}</div>
+        <p className="np-by lead rise" style={{ animationDelay: '0.9s' }}>
+          {md(q.start)} ~ {md(q.end)}, 단톡방에 찬바람이 불었습니다
+        </p>
+        <div className="compare np-compare rise" style={{ animationDelay: '1.3s' }}>
+          <div><span>평소 한 주</span><i style={{ ['--w' as string]: '100%' }} /><b>{fmt(q.normalWeek)}개</b></div>
+          <div className="cold"><span>이 주</span><i style={{ ['--w' as string]: `${pct}%` }} /><b>{fmt(q.count)}개</b></div>
+        </div>
+      </article>
     </div>
   );
 }

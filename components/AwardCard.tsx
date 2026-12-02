@@ -6,6 +6,7 @@ import { AWARD_BY_ID } from '@/lib/awards';
 import { nameSize, short, winnerLabel } from '@/lib/copy';
 import { reducedMotion } from '@/lib/motion';
 import * as sfx from '@/lib/sfx';
+import { device } from '@/lib/device';
 import Confetti from './Confetti';
 import Nominees from './Nominees';
 import Trophy from './Trophy';
@@ -61,6 +62,7 @@ export default function AwardCard({ a, stats, skipRef }: { a: WonAward; stats: C
   useEffect(() => {
     if (phase !== 3) return;
     skipRef.current = null; // 발표 뒤에는 탭이 다음 카드로 이동
+    device.announce('🏆 수상자 발표!'); // 다이내믹 아일랜드가 커지고 관객석에서 플래시
     if (!reduce) { sfx.fanfare(); sfx.applause(2400); }
   }, [phase, reduce, skipRef]);
 

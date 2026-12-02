@@ -7,6 +7,7 @@ import { candidatesFor, creditsFor, epithetFor, grandPrize, roomLabel } from '@/
 import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiQuote, type AiState } from '@/lib/ai';
 import { short } from '@/lib/copy';
 import * as sfx from '@/lib/sfx';
+import { device, effectiveSound, setShotHandler, useDevice, type ThemePart } from '@/lib/device';
 import { meFor } from '@/lib/personal';
 import { renderStoryPng, shareOrSave } from '@/lib/share';
 import { MeAwards, MeFuture, MeIntro, MeRecord, Who } from './MeCards';
@@ -172,7 +173,7 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
   }, [stats, ai.on, ai.status, ai.data.quotes, ai.data.people, cands, grand, meData, meMode, skipWho, myProphecy]);
 
   const [idx, setIdx] = useState(0);
-  const [sound, setSound] = useState(sfx.sfxOn());
+  const sound = useDevice(effectiveSound); // 🔈 토글과 기기의 음량 버튼이 같은 상태를 본다
   const [auto, setAuto] = useState(false);
   const skipRef: SkipRef = useRef(null);
   const [back, setBack] = useState(false); // 마지막 이동이 뒤로였는지 (뒤로 갈 때는 전환 화면이 자동으로 넘어가지 않는다)
@@ -248,25 +249,45 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
   };
 
   // 지금 보이는 카드를 1080x1920 PNG로: 모바일이면 공유 시트, 아니면 파일 저장
-  async function saveCard() {
+  // keepPlaying: 기기의 스크린샷 버튼으로 찍을 때는 중계와 소리를 끊지 않는다
+  async function saveCard(keepPlaying = false): Promise<Blob | null> {
     const phone = storyRef.current?.closest('.phone') as HTMLElement | null;
-    if (!phone || saving) return;
+    if (!phone || saving) return null;
     setSaving(true);
-    setAuto(false);
-    sfx.silence();
+    if (!keepPlaying) {
+      setAuto(false);
+      sfx.silence();
+    }
     try {
-      const blob = await renderStoryPng(phone, { exclude: '.bars, .hud, .tap-hint, .confetti, .fireworks, .save-note', snapRoot: phone });
+      const blob = await renderStoryPng(phone, { exclude: '.bars, .hud, .tap-hint, .confetti, .fireworks, .save-note, .statusbar, .island, .vol, .glare, .shot-flash, .shot-thumb', snapRoot: phone });
       const r = await shareOrSave(blob, `${stats.year}-시상식-${String(idx + 1).padStart(2, '0')}.png`, `${stats.year} ${roomLabel(room)} 시상식`);
       flash(r === 'shared' ? '공유했어요' : r === 'saved' ? '이미지로 저장했어요' : '');
+      return blob;
     } catch {
       flash('이미지 저장에 실패했어요. 다시 시도해 주세요.');
+      return null;
     } finally {
       setSaving(false);
     }
   }
   const canSave = card.k !== 'credits' && card.k !== 'who' && card.k !== 'end';
   const toggleAuto = () => setAuto((v) => !v);
-  const toggleSound = () => { const v = !sound; sfx.setSfx(v); setSound(v); };
+  const toggleSound = () => device.toggleSound();
+
+  // 기기의 스크린샷(전원 + 음량↓, S 키)이 지금 카드를 이 저장 기능으로 찍게 연결
+  useEffect(() => {
+    setShotHandler(() => saveCard(true));
+    return () => setShotHandler(null);
+  });
+
+  // 폰 안팎의 분위기(배경 테마 · 무대 조명 · 다이내믹 아일랜드 · 배터리)를 지금 부에 맞춘다
+  useEffect(() => {
+    const theme: Record<PartId, ThemePart> = { open: 'open', me: 'me', p1: 'p1', p2: 'p2', p3: 'p3', p4: 'p4', p5: 'p4', grand: 'grand', credits: 'credits' };
+    device.setTheme(theme[card.part]);
+    device.setLive(card.k === 'curtain' ? '개막' : card.k === 'end' ? '' : card.part === 'grand' ? '대상 발표' : card.part === 'credits' ? '엔딩 크레딧' : [PARTS[card.part].no, PARTS[card.part].title].filter(Boolean).join(' ') || '중계 중');
+    device.setProgress(last > 0 ? idx / last : 0);
+  }, [card, idx, last]);
+  useEffect(() => () => { device.setLive(''); }, []);
 
   return (
     <div
@@ -293,7 +314,7 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
           )}
           <span className="hud-btns">
             {canSave && (
-              <button type="button" disabled={saving} aria-label="이 카드를 이미지로 저장" title="이 카드 저장" onClick={saveCard}>
+              <button type="button" disabled={saving} aria-label="이 카드를 이미지로 저장" title="이 카드 저장" onClick={() => void saveCard()}>
                 {saving ? '…' : '📷 저장'}
               </button>
             )}

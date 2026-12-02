@@ -5,6 +5,8 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let on = false;
 let noiseBuf: AudioBuffer | null = null;
+let level = 0.6; // 0~1 음량 (기기의 음량 버튼과 연동)
+const gainFor = (v: number) => 0.9 * v * v + 0.04 * v; // 낮은 단계도 들리게, 높은 단계는 크게
 
 function ensure(): AudioContext | null {
   if (ctx) return ctx;
@@ -12,7 +14,7 @@ function ensure(): AudioContext | null {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.55;
+  master.gain.value = gainFor(level);
   master.connect(ctx.destination);
   // 1초짜리 백색 소음을 한 번 만들어 재사용
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -44,7 +46,8 @@ function ready(): AudioContext | null {
   if (!on) return null;
   const c = ensure();
   if (!c || !master) return null;
-  if (master.gain.value < 0.5) master.gain.setValueAtTime(0.55, c.currentTime);
+  master.gain.cancelScheduledValues(c.currentTime);
+  master.gain.setValueAtTime(gainFor(level), c.currentTime); // silence()로 줄여 둔 음량을 되돌린다
   if (c.state === 'suspended') void c.resume();
   return c;
 }
@@ -183,4 +186,25 @@ export function silence() {
   if (!on || !ctx || !master) return;
   master.gain.cancelScheduledValues(ctx.currentTime);
   master.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+}
+
+/** 음량 0~1. 켜져 있으면 바로 반영하고, 바뀐 크기를 들려주는 짧은 확인음을 낸다. */
+export function setVolume(v: number, preview = false) {
+  level = Math.min(1, Math.max(0, v));
+  if (ctx && master && on) {
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(gainFor(level), ctx.currentTime, 0.02);
+    if (preview && level > 0) blip(0, 660, 0.09, 0.16);
+  }
+}
+export const getVolume = () => level;
+
+/** 스크린샷 셔터: 짧은 노이즈 두 번 + 낮은 틱 */
+export function shutter() {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  noise(c, t, 0.05, 'bandpass', 2600, 1.2, 0.3, 0.002);
+  noise(c, t + 0.07, 0.09, 'bandpass', 1500, 1.0, 0.25, 0.002);
+  blip(0.01, 180, 0.07, 0.12, 'triangle');
 }

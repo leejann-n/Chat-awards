@@ -6,6 +6,7 @@ import { grandPrize, speechFor } from '@/lib/broadcast';
 import { nameSize, short } from '@/lib/copy';
 import { reducedMotion } from '@/lib/motion';
 import * as sfx from '@/lib/sfx';
+import { device } from '@/lib/device';
 import Confetti from './Confetti';
 import Fireworks from './Fireworks';
 import Nominees from './Nominees';
@@ -56,6 +57,7 @@ export default function Grand({ stats, skipRef }: { stats: ChatStats; skipRef: M
   useEffect(() => {
     if (phase !== 3) return;
     skipRef.current = null;
+    device.announce('👑 대상 발표!');
     sfx.fanfare(true);
     sfx.applause(5200, 1.2);
   }, [phase, skipRef]);
