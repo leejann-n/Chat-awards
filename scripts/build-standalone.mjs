@@ -1,21 +1,32 @@
 // 서버 없이 더블클릭으로 열리는 단일 HTML 생성: node scripts/build-standalone.mjs  →  dist/kakao-recap.html
+// 분석 Web Worker도 문자열로 내장한다(Blob 워커). 워커를 못 쓰는 환경이면 화면 스레드에서 같은 엔진이 돈다.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
+const file = (p) => fileURLToPath(new URL(p, root));
 
-const js = await build({
-  entryPoints: [new URL('scripts/standalone-entry.tsx', root).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
+const common = {
   bundle: true, write: false, format: 'iife', minify: true, jsx: 'automatic',
-  tsconfig: new URL('tsconfig.json', root).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-  define: { 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_STANDALONE': '"1"' },
+  tsconfig: file('tsconfig.json'),
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env.NEXT_PUBLIC_STANDALONE': '"1"',
+    'import.meta.url': '"file:///standalone/"',
+  },
   logLevel: 'error',
-});
+};
 
-const esc = (s) => s.replace(/<\/(script|style)/gi, '<\/$1');
-const css = read('app/globals.css').replace('@import "tailwindcss";', '*,*::before,*::after{box-sizing:border-box}h1,h2,p,blockquote,ol,ul{margin:0}');
-const sample = JSON.stringify(read('public/sample.txt')).replace(/</g, '\u003c');
+const [app, worker] = await Promise.all([
+  build({ ...common, entryPoints: [file('scripts/standalone-entry.tsx')] }),
+  build({ ...common, entryPoints: [file('lib/analyze.worker.ts')] }),
+]);
+
+const esc = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
+const jsonForScript = (s) => JSON.stringify(s).replace(/</g, '\u003c').split(String.fromCharCode(0x2028)).join('\u2028').split(String.fromCharCode(0x2029)).join('\u2029');
+const css = read('app/globals.css').replace('@import "tailwindcss";', '*,*::before,*::after{box-sizing:border-box}h1,h2,h3,p,blockquote,ol,ul{margin:0}');
 
 const html = `<!DOCTYPE html>
 <html lang="ko">
@@ -30,8 +41,8 @@ const html = `<!DOCTYPE html>
 </head>
 <body>
 <div id="root"></div>
-<script>window.__SAMPLE__=${sample};</script>
-<script>${esc(js.outputFiles[0].text)}</script>
+<script>window.__SAMPLE__=${jsonForScript(read('public/sample.txt'))};window.__WORKER_SRC__=${jsonForScript(worker.outputFiles[0].text)};</script>
+<script>${esc(app.outputFiles[0].text)}</script>
 </body>
 </html>`;
 
