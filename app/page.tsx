@@ -21,6 +21,7 @@ export default function Home() {
   const [stats, setStats] = useState<ChatStats | null>(null);
   const [ai, setAi] = useState<AiResult | null>(null);
   const [error, setError] = useState('');
+  const [room, setRoom] = useState('');
   const [progress, setProgress] = useState({ value: 0, label: '파일을 여는 중' });
   const analyzer = useRef<Analyzer | null>(null);
 
@@ -78,13 +79,15 @@ export default function Home() {
         {stage === 'landing' && (
           <Landing
             error={error}
+            room={room}
+            onRoom={setRoom}
             onFile={(f, useAi) => run(() => f.text(), useAi)}
             onSample={(useAi) => run(loadSample, useAi)}
           />
         )}
         {stage === 'loading' && <Loading value={progress.value} label={progress.label} />}
         {stage === 'show' && stats && (
-          <Ceremony stats={stats} ai={ai} onRestart={() => setStage('landing')} onYear={pickYear} />
+          <Ceremony stats={stats} ai={ai} room={room} onRestart={() => setStage('landing')} onYear={pickYear} />
         )}
       </div>
     </main>

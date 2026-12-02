@@ -43,6 +43,8 @@ export interface AwardDef {
   title: string;
   unit: string;
   crit: string;
+  /** 입장 자막에 쓰는 한 줄 칭호 (이 상을 받은 사람의 별명) */
+  epithet: string;
   toast: (name: string, value: string) => string;
   theme: AwardTheme;
   order?: 'desc' | 'asc';
@@ -69,6 +71,7 @@ const round = (n: number, digits = 1) => {
 
 export const AWARDS: AwardDef[] = [
   {
+    epithet: '침묵을 모르는 입',
     id: 'chatter', emoji: '🎤', title: '수다왕상', unit: '개', spreadable: true,
     crit: '올해 가장 많은 메시지를 보낸 분께 드립니다',
     toast: (n, v) => `${v}의 발언. 이 방에 침묵이 없었던 이유는 ${n}님이었습니다.`,
@@ -76,6 +79,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.msgs),
   },
   {
+    epithet: '웃음 발전소',
     id: 'laugh', emoji: '😂', title: '웃음 제조기상', unit: '개', spreadable: true, min: MIN_LAUGH,
     crit: 'ㅋ을 가장 아낌없이 쓴 분께 드립니다',
     toast: (n, v) => `${v}의 ㅋ으로 이 방의 평균 기온을 올렸습니다. ${n}님의 ㅋ 키는 은퇴를 요청했습니다.`,
@@ -83,6 +87,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.k),
   },
   {
+    epithet: '새벽을 지키는 철학자',
     id: 'dawn', emoji: '🌙', title: '새벽 철학자상', unit: '%', spreadable: true,
     crit: '새벽 0시~5시에 가장 깨어 있던 분께 드립니다',
     toast: (n, v) => `모두가 잠든 시간, 혼자 인생을 고민한 ${n}님. 메시지의 ${v}가 새벽에 쓰였습니다.`,
@@ -92,6 +97,7 @@ export const AWARDS: AwardDef[] = [
         u.msgs >= c.minRateMsgs && u.dawn >= MIN_AWARD_COUNT ? round((u.dawn / u.msgs) * 100) : null),
   },
   {
+    epithet: '스크롤의 지배자',
     id: 'longform', emoji: '📜', title: '장문 작가상', unit: '자', spreadable: true,
     crit: '메시지 한 통이 가장 길었던 분께 드립니다',
     toast: (n, v) => `한 번에 평균 ${v}. 읽는 쪽의 스크롤 근육은 ${n}님 덕분에 단련되었습니다.`,
@@ -99,6 +105,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => (u.textCount >= c.minRateMsgs ? round(u.textLen / u.textCount) : null)),
   },
   {
+    epithet: '움직이는 갤러리',
     id: 'paparazzi', emoji: '📸', title: '파파라치상', unit: '장', spreadable: true, min: MIN_AWARD_COUNT,
     crit: '사진을 가장 많이 올린 분께 드립니다',
     toast: (n, v) => `${v}의 기록. 이 방의 저장 공간은 ${n}님이 책임졌습니다. 초점은 늘 정확했습니다.`,
@@ -106,6 +113,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.photos),
   },
   {
+    epithet: '표정 부자',
     id: 'emoticon', emoji: '🎨', title: '이모티콘 부자상', unit: '개', spreadable: true, min: MIN_AWARD_COUNT,
     crit: '이모티콘을 가장 많이 보낸 분께 드립니다',
     toast: (n, v) => `말보다 표정이 많았던 한 해, ${v}. ${n}님의 이모티콘 구독료는 아깝지 않았습니다.`,
@@ -113,6 +121,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.emoticons),
   },
   {
+    epithet: '정적을 깨는 개척자',
     id: 'starter', emoji: '🔔', title: '대화 시동꾼상', unit: '회', spreadable: true, min: MIN_AWARD_COUNT,
     crit: '3시간 넘게 조용하던 방에서 먼저 말을 꺼낸 분께 드립니다',
     toast: (n, v) => `${v}, 정적을 깬 용기. ${n}님은 분위기 메이커가 아니라 분위기 개척자입니다.`,
@@ -120,6 +129,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.starts),
   },
   {
+    epithet: '대화의 마침표',
     id: 'closer', emoji: '🧊', title: '분위기 종결자상', unit: '회', spreadable: true, min: MIN_AWARD_COUNT,
     crit: '말한 뒤 3시간 넘게 아무도 답하지 않은 횟수 1위',
     toast: (n, v) => `${n}님의 한마디에 단톡방은 늘 고요해졌습니다. ${v}, 그 정적의 무게를 기립니다.`,
@@ -127,6 +137,7 @@ export const AWARDS: AwardDef[] = [
     compute: (c) => by(c.users, (u) => u.ends),
   },
   {
+    epithet: '알림보다 빠른 손',
     id: 'fastReply', emoji: '⚡', title: '답장 번개상', unit: '초', spreadable: true, order: 'asc',
     crit: '답장이 가장 빠른 분께 드립니다 (메시지 50개 이상)',
     toast: (n, v) => `평균 ${v}. ${n}님은 알림이 울리면 이미 답장이 끝나 있습니다. 읽씹이라는 단어를 모르는 분입니다.`,
@@ -138,6 +149,7 @@ export const AWARDS: AwardDef[] = [
           : null),
   },
   {
+    epithet: '흔적 없는 해결사',
     id: 'eraser', emoji: '🗑️', title: '증거인멸상', unit: '개', spreadable: true, min: MIN_AWARD_COUNT,
     crit: '메시지를 가장 많이 삭제한 분께 드립니다',
     toast: (n, v) => `삭제한 메시지 ${v}. 무슨 말이었는지는 영원히 묻혔지만, 지운 흔적만은 모두가 봤습니다. ${n}님, 증거는 남습니다.`,
@@ -147,6 +159,7 @@ export const AWARDS: AwardDef[] = [
 
   /* ── 관계 상: 답장 관계(5분 안 반응)에서 나온다 ───────────────── */
   {
+    epithet: '둘이 하나',
     id: 'soulmate', emoji: '💞', title: '단짝상', unit: '회', spreadable: false, shareable: false,
     crit: '서로 가장 많이 주고받은 두 분께 드립니다 (양쪽 모두 반응)',
     toast: (n, v) => `${n}. 두 분은 서로에게 ${v}나 반응했습니다. 이 방의 대화는 사실 두 분이 이어 가고 있었습니다.`,
@@ -171,6 +184,7 @@ export const AWARDS: AwardDef[] = [
     },
   },
   {
+    epithet: '애틋한 시선',
     id: 'crush', emoji: '💔', title: '짝사랑상', unit: '회', spreadable: false, shareable: false,
     crit: '한쪽만 자주 반응한 관계, 가장 쏠린 한 쌍께 드립니다',
     toast: (n, v) => `${n}. 받은 것보다 ${v} 더 반응했습니다. 이 방에서 가장 애틋한 거리입니다.`,
@@ -191,6 +205,7 @@ export const AWARDS: AwardDef[] = [
     },
   },
   {
+    epithet: '모두의 자석',
     id: 'insa', emoji: '🧲', title: '인싸상', unit: '명', spreadable: false, shareable: false,
     crit: '여러 사람에게서 골고루 반응을 받은 분께 드립니다',
     toast: (n, v) => `${n}님에게는 ${v} 몫의 사람들이 고르게 반응했습니다. 편애 없이 모두가 끌려 온 자석입니다.`,

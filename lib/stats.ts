@@ -5,11 +5,12 @@ import {
 } from './awards';
 import { blankUser, type Award, type ChatStats, type Graph, type PerUser, type RankEntry } from './model';
 import { buildPersonas } from './persona';
+import { pickSpeeches } from './speech';
 import { REACT_WINDOW_MS, Relations } from './relations';
 import { countByDay, findEvents, findQuiet, findStreak, STREAK_GAP_MS } from './story';
 import { isBigramPart, isWord, tokenize } from './tokens';
 
-export type { Award, ChatStats, RankEntry, Persona, EventDay, QuietSpell, Streak, Graph } from './model';
+export type { Award, ChatStats, RankEntry, Persona, EventDay, QuietSpell, Streak, Graph, Speech } from './model';
 export { GAP_MS, MAX_CO_WINNERS } from './awards';
 
 export interface StatsOptions {
@@ -240,6 +241,8 @@ export function computeStats(all: ChatMessage[], opts: StatsOptions = {}): ChatS
   const quiet = findQuiet(perDay);
   const streak = findStreak(msgs, senderIdx);
   const personas = buildPersonas(users, terms);
+  const speeches = pickSpeeches(msgs, awards);
+  const people = [...users].sort((a, b) => b.msgs - a.msgs || a.name.localeCompare(b.name)).slice(0, 60).map((u) => ({ name: u.name, msgs: u.msgs }));
   progress(0.97);
 
   const graph = buildGraph(users, rel, awards);
@@ -262,6 +265,8 @@ export function computeStats(all: ChatMessage[], opts: StatsOptions = {}): ChatS
     streak,
     graph,
     personas,
+    speeches,
+    people,
   };
 }
 

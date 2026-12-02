@@ -34,7 +34,7 @@ async function receiptFontCss(text: string): Promise<string> {
 }
 
 // 마지막 카드: 감열지 영수증. "영수증 뽑기"를 누르면 프린터에서 출력되는 연출 뒤 PNG로 저장한다.
-export default function Ending({ s, onReplay, onRestart }: { s: ChatStats; onReplay: () => void; onRestart: () => void }) {
+export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats; room: string; onReplay: () => void; onRestart: () => void }) {
   const year = String(s.year);
   const root = useRef<HTMLDivElement>(null);
   const receipt = useRef<HTMLDivElement>(null);
@@ -89,7 +89,7 @@ export default function Ending({ s, onReplay, onRestart }: { s: ChatStats; onRep
         {phase === 'idle' && <p className="out-hint">영수증을 뽑아 보세요</p>}
         <div key={runId} className={`slide ${phase}`} onAnimationEnd={() => phase === 'printing' && save()}>
           <div className="receipt" ref={receipt}>
-            <div className="r-title">{year} 단톡방 시상식 영수증</div>
+            <div className="r-title">{year} {room} 시상식 영수증</div>
             <div className="r-center">참가자 {s.participantCount}명 귀하</div>
             <div className="r-sep" />
             <div className="r-row"><span>총 메시지</span><i /><b>{fmt(s.totalMessages)}</b></div>

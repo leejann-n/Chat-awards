@@ -17,6 +17,11 @@ export interface Award {
   special?: string; // 특별상이면 양도 사유 ("지호님이 이미 2관왕이라 차순위에게 드립니다")
 }
 
+export interface Speech {
+  text: string; // 수상자의 실제 메시지
+  note: string; // 어떤 메시지인지 ("새벽 3시 12분에 보낸 메시지")
+}
+
 export interface Persona {
   name: string;
   msgs: number;
@@ -75,6 +80,8 @@ export interface ChatStats {
   streak: Streak | null;
   graph: Graph | null;
   personas: Persona[];
+  speeches: Record<string, Speech>; // 상 id → 수상 소감
+  people: { name: string; msgs: number }[]; // 메시지 많은 순 (최대 60명)
 }
 
 /** 사람별 집계 */

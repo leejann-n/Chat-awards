@@ -6,11 +6,13 @@ interface Props {
   error: string;
   onFile: (file: File, useAi: boolean) => void;
   onSample: (useAi: boolean) => void;
+  room: string;
+  onRoom: (v: string) => void;
 }
 
 const AI_AVAILABLE = process.env.NEXT_PUBLIC_STANDALONE !== '1'; // 단독 실행 HTML에는 AI 심사 서버가 없다
 
-export default function Landing({ error, onFile, onSample }: Props) {
+export default function Landing({ error, onFile, onSample, room, onRoom }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [useAi, setUseAi] = useState(false); // 기본값은 꺼짐: 켜야만 대화 일부가 전송된다
@@ -26,6 +28,11 @@ export default function Landing({ error, onFile, onSample }: Props) {
           <br />
           대화 파일을 올리면 올해의 수상자를 발표합니다.
         </p>
+
+        <label className="room-in">
+          <span>단톡방 이름</span>
+          <input type="text" value={room} maxLength={20} placeholder="예: 대학 동기" onChange={(e) => onRoom(e.target.value)} />
+        </label>
 
         <button
           type="button"
