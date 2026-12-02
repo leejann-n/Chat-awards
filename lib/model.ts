@@ -22,6 +22,16 @@ export interface Speech {
   note: string; // 어떤 메시지인지 ("새벽 3시 12분에 보낸 메시지")
 }
 
+export interface PersonSummary {
+  name: string;
+  msgs: number;
+  k: number; // ㅋ 개수
+  photos: number;
+  emoticons: number;
+  avgLen: number; // 글 메시지 평균 글자 수
+  hours: number[]; // 24시간 활동
+}
+
 export interface Persona {
   name: string;
   msgs: number;
@@ -82,7 +92,7 @@ export interface ChatStats {
   personas: Persona[];
   speeches: Record<string, Speech>; // 상 id → 수상 소감
   speechCandidates: Record<string, Speech[]>; // 상 id → 소감 후보 (AI가 고를 때 쓴다)
-  people: { name: string; msgs: number }[]; // 메시지 많은 순 (최대 60명)
+  people: PersonSummary[]; // 메시지 많은 순 (최대 60명)
 }
 
 /** 사람별 집계 */

@@ -33,7 +33,8 @@ async function attempt(client: Anthropic, kind: AiKind, payload: unknown): Promi
 
 export async function POST(req: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: 'no_api_key' }, { status: 503 });
+  // 키가 없거나 모델이 쓸 수 없는 답을 준 경우도 200 + data:null → 브라우저 콘솔에 오류가 찍히지 않고, 화면은 기본 문구로 대체한다.
+  if (!apiKey) return Response.json({ data: null, error: 'no_api_key' });
 
   const text = await req.text();
   if (text.length > MAX_BODY_BYTES) return Response.json({ error: 'too_large' }, { status: 413 });
@@ -54,6 +55,6 @@ export async function POST(req: Request) {
   const client = new Anthropic({ apiKey, timeout: 20_000, maxRetries: 0 });
   // 파싱·검증에 실패하면 한 번만 더 시도한다. 그래도 안 되면 502 → 화면은 기본 문구로 대체.
   const data = (await attempt(client, kind, payload)) ?? (await attempt(client, kind, payload));
-  if (!data) return Response.json({ error: 'unusable' }, { status: 502 });
+  if (!data) return Response.json({ data: null, error: 'unusable' });
   return Response.json({ data });
 }

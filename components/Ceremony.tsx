@@ -7,6 +7,9 @@ import { candidatesFor, creditsFor, epithetFor, grandPrize, roomLabel } from '@/
 import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiQuote, type AiState } from '@/lib/ai';
 import { short } from '@/lib/copy';
 import * as sfx from '@/lib/sfx';
+import { meFor } from '@/lib/personal';
+import { renderStoryPng, shareOrSave } from '@/lib/share';
+import { MeAwards, MeFuture, MeIntro, MeRecord, Who } from './MeCards';
 import AwardCard, { type WonAward } from './AwardCard';
 import { Busiest, Heat, Opening, Words } from './StatCards';
 import { Credits, Curtain, Entrance, Interlude, creditsDuration, entranceDuration } from './Stage';
@@ -15,10 +18,11 @@ import { AiWait, PersonAward, Prophecy, Quotes } from './AiCards';
 import Grand from './Grand';
 import Ending from './Ending';
 
-type PartId = 'open' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'grand' | 'credits';
+type PartId = 'open' | 'me' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'grand' | 'credits';
 
 const PARTS: Record<PartId, { no: string; title: string; sub: string }> = {
   open: { no: '', title: '개막', sub: '' },
+  me: { no: '나만의 결산', title: '', sub: '내가 받은 상과 기록만 모았습니다' },
   p1: { no: '1부', title: '올해의 기록', sub: '숫자로 돌아보는 한 해를 먼저 만나보겠습니다' },
   p2: { no: '2부', title: '올해의 사건', sub: '평소와는 달랐던 그날들입니다' },
   p3: { no: '3부', title: '부문별 시상', sub: '후보는 부문마다 세 분씩입니다' },
@@ -30,6 +34,8 @@ const PARTS: Record<PartId, { no: string; title: string; sub: string }> = {
 
 type Kind =
   | { k: 'curtain' }
+  | { k: 'who' }
+  | { k: 'meIntro' } | { k: 'meRecord' } | { k: 'meAwards' } | { k: 'mePersona' } | { k: 'meToast' } | { k: 'meFuture' }
   | { k: 'entrance' }
   | { k: 'interlude'; of: PartId }
   | { k: 'open' } | { k: 'busiest' } | { k: 'heat' } | { k: 'words' } | { k: 'streak' }
@@ -51,6 +57,7 @@ type SkipRef = MutableRefObject<(() => void) | null>;
 function autoMs(c: Card, ctx: { cands: number; credits: number }): number | null {
   switch (c.k) {
     case 'curtain': return 6500;
+    case 'who': return 4500;
     case 'entrance': return entranceDuration(ctx.cands);
     case 'interlude': return null; // 전환 화면은 스스로 넘어간다
     case 'award': return 12500;
@@ -77,12 +84,40 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
   const grand = useMemo(() => grandPrize(stats), [stats]);
   const credits = useMemo(() => creditsFor(stats, grand?.winner.name), [stats, grand]);
 
+  const [me, setMe] = useState<string | null>(null);
+  const [skipWho, setSkipWho] = useState(false);
+  const [meMode, setMeMode] = useState(false); // 영수증에서 "나만의 결산 보기"로 들어온 상태
+  const meData = useMemo(() => (me ? meFor(stats, me) : null), [stats, me]);
+  const myProphecy = useMemo(() => {
+    if (!meData || !ai.on) return null;
+    const i = stats.people.findIndex((p) => p.name === meData.name);
+    return i >= 0 && i < 6 ? i : null; // 예언 카드에 실린 사람만
+  }, [stats, meData, ai.on]);
+
   const cards = useMemo<Card[]>(() => {
     const list: Card[] = [];
     const add = (part: PartId, kind: Kind) => list.push({ ...kind, part } as Card);
     const interlude = (of: PartId) => add(of, { k: 'interlude', of });
 
+    const addMe = () => {
+      if (!meData) return;
+      interlude('me');
+      add('me', { k: 'meIntro' });
+      add('me', { k: 'meRecord' });
+      add('me', { k: 'meAwards' });
+      if (meData.persona) add('me', { k: 'mePersona' });
+      if (ai.on && ai.data.people?.some((x) => x.name === meData.name)) add('me', { k: 'meToast' });
+      if (myProphecy !== null) add('me', { k: 'meFuture' });
+    };
+    if (meMode) {
+      if (!meData) add('me', { k: 'who' });
+      addMe();
+      add('credits', { k: 'end' });
+      return list;
+    }
+
     add('open', { k: 'curtain' });
+    if (!meData && !skipWho) add('open', { k: 'who' });
     if (cands.list.length) add('open', { k: 'entrance' });
 
     interlude('p1');
@@ -129,11 +164,12 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
       interlude('grand');
       add('grand', { k: 'grand' });
     }
+    addMe();
     if (ai.on) add('credits', { k: 'prophecy' });
     add('credits', { k: 'credits' });
     add('credits', { k: 'end' });
     return list;
-  }, [stats, ai.on, ai.status, ai.data.quotes, cands, grand]);
+  }, [stats, ai.on, ai.status, ai.data.quotes, ai.data.people, cands, grand, meData, meMode, skipWho, myProphecy]);
 
   const [idx, setIdx] = useState(0);
   const [sound, setSound] = useState(sfx.sfxOn());
@@ -201,12 +237,41 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
   );
   const part = PARTS[card.part];
   const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const storyRef = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState('');
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flash = (t: string) => {
+    setNote(t);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(''), 3200);
+  };
+
+  // 지금 보이는 카드를 1080x1920 PNG로: 모바일이면 공유 시트, 아니면 파일 저장
+  async function saveCard() {
+    const phone = storyRef.current?.closest('.phone') as HTMLElement | null;
+    if (!phone || saving) return;
+    setSaving(true);
+    setAuto(false);
+    sfx.silence();
+    try {
+      const blob = await renderStoryPng(phone, { exclude: '.bars, .hud, .tap-hint, .confetti, .fireworks, .save-note', snapRoot: phone });
+      const r = await shareOrSave(blob, `${stats.year}-시상식-${String(idx + 1).padStart(2, '0')}.png`, `${stats.year} ${roomLabel(room)} 시상식`);
+      flash(r === 'shared' ? '공유했어요' : r === 'saved' ? '이미지로 저장했어요' : '');
+    } catch {
+      flash('이미지 저장에 실패했어요. 다시 시도해 주세요.');
+    } finally {
+      setSaving(false);
+    }
+  }
+  const canSave = card.k !== 'credits' && card.k !== 'who' && card.k !== 'end';
   const toggleAuto = () => setAuto((v) => !v);
   const toggleSound = () => { const v = !sound; sfx.setSfx(v); setSound(v); };
 
   return (
     <div
       className="screen story"
+      ref={storyRef}
       data-part={card.part}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -227,6 +292,11 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
             </>
           )}
           <span className="hud-btns">
+            {canSave && (
+              <button type="button" disabled={saving} aria-label="이 카드를 이미지로 저장" title="이 카드 저장" onClick={saveCard}>
+                {saving ? '…' : '📷 저장'}
+              </button>
+            )}
             <button
               type="button" className={auto ? 'on' : ''} aria-pressed={auto}
               aria-label={auto ? '중계 모드 끄기' : '중계 모드 켜기 (자동으로 넘어갑니다)'}
@@ -247,6 +317,13 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
         </div>
       )}
 
+      {card.k === 'who' && <Who key={idx} stats={stats} onPick={(n) => setMe(n)} onSkip={() => (meMode ? setMeMode(false) : setSkipWho(true))} />}
+      {card.k === 'meIntro' && meData && <MeIntro key={idx} me={meData} year={stats.year} />}
+      {card.k === 'meRecord' && meData && <MeRecord key={idx} me={meData} />}
+      {card.k === 'meAwards' && meData && <MeAwards key={idx} me={meData} />}
+      {card.k === 'mePersona' && meData?.persona && <PersonaCard key={idx} p={meData.persona} stats={stats} />}
+      {card.k === 'meToast' && meData && <PersonAward key={idx} p={ai.data.people!.find((x) => x.name === meData.name)!} guess={false} />}
+      {card.k === 'meFuture' && myProphecy !== null && <MeFuture key={idx} year={stats.year + 1} p={prophecies[myProphecy]} />}
       {card.k === 'curtain' && <Curtain key={idx} s={stats} room={room} onYear={onYear} />}
       {card.k === 'entrance' && <Entrance key={idx} list={cands.list} more={cands.more} />}
       {card.k === 'interlude' && (
@@ -280,8 +357,15 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
       {card.k === 'credits' && (
         <Credits key={idx} s={stats} room={room} rows={credits.rows} more={credits.more} grand={grand?.winner.name} onEnd={advance} />
       )}
+      {note && <p className="save-note" role="status">{note}</p>}
       {card.k === 'end' && (
-        <Ending key={idx} s={stats} room={short(roomLabel(room), 12)} onReplay={() => { setBack(true); setIdx(0); }} onRestart={onRestart} />
+        <Ending
+          key={idx} s={stats} room={short(roomLabel(room), 12)} grand={grand?.winner.name}
+          inMe={meMode}
+          onReplay={() => { setBack(true); setMeMode(false); setIdx(0); }}
+          onPersonal={() => { setBack(false); setMeMode(true); setIdx(0); }}
+          onRestart={onRestart}
+        />
       )}
     </div>
   );

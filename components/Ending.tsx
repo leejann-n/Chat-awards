@@ -3,38 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatStats } from '@/lib/model';
 import { fmt, short, winnerLabel } from '@/lib/copy';
-
-const RECEIPT_FONT = 'Nanum Gothic Coding';
-
-// 영수증 글자만 포함한 폰트(굵기 400/700)를 base64로 만들어 @font-face CSS로 돌려준다.
-// 실패하면 빈 문자열: 폰트 없이(시스템 고정폭 폰트로) 저장한다.
-async function receiptFontCss(text: string): Promise<string> {
-  const chars = encodeURIComponent([...new Set(text + '0123456789.,:()♥')].join(''));
-  const toDataUrl = (blob: Blob) =>
-    new Promise<string>((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result as string);
-      fr.onerror = reject;
-      fr.readAsDataURL(blob);
-    });
-  try {
-    const faces = await Promise.all(
-      [400, 700].map(async (w) => {
-        const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${RECEIPT_FONT.replace(/ /g, '+')}:wght@${w}&text=${chars}`)).text();
-        const src = /url\((https:[^)]+)\)/.exec(css)?.[1];
-        if (!src) return '';
-        const data = await toDataUrl(await (await fetch(src)).blob());
-        return `@font-face{font-family:'${RECEIPT_FONT}';font-weight:${w};src:url(${data});}`;
-      }),
-    );
-    return faces.join('');
-  } catch {
-    return '';
-  }
-}
+import { renderStoryPng, shareOrSave } from '@/lib/share';
 
 // 마지막 카드: 감열지 영수증. "영수증 뽑기"를 누르면 프린터에서 출력되는 연출 뒤 PNG로 저장한다.
-export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats; room: string; onReplay: () => void; onRestart: () => void }) {
+const MD = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
+
+export default function Ending({ s, room, grand, inMe, onReplay, onPersonal, onRestart }: {
+  s: ChatStats; room: string; grand?: string; inMe: boolean; onReplay: () => void; onPersonal: () => void; onRestart: () => void;
+}) {
   const year = String(s.year);
   const root = useRef<HTMLDivElement>(null);
   const receipt = useRef<HTMLDivElement>(null);
@@ -59,18 +35,10 @@ export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats;
   async function save() {
     try {
       const node = receipt.current!;
-      const { toPng } = await import('html-to-image');
-      // 구글 폰트 CSS는 교차 출처라 html-to-image가 읽지 못한다. 영수증에 쓰인 글자만 담은 폰트를 직접 받아 넣는다.
-      const fontEmbedCSS = await receiptFontCss(node.textContent ?? '');
-      const opts = { pixelRatio: 2, fontEmbedCSS };
-      // 사파리는 첫 호출이 빈 이미지로 나오는 경우가 있어 한 번 미리 그려 둔다 (html-to-image 알려진 문제)
-      if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await toPng(node, opts).catch(() => '');
-      const url = await toPng(node, opts);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${year}-단톡방-시상식-영수증.png`;
-      a.click();
-      setNote('영수증을 이미지로 저장했습니다.');
+      // 영수증은 어두운 배경 위에 1080x1920(인스타 스토리 비율)로 담는다
+      const blob = await renderStoryPng(node, { snapRoot: node.closest('.phone') as HTMLElement | null, background: '#14060b' });
+      const r = await shareOrSave(blob, `${year}-단톡방-시상식-영수증.png`, `${year} ${room} 시상식 영수증`);
+      setNote(r === 'shared' ? '영수증을 공유했습니다.' : r === 'saved' ? '영수증을 이미지로 저장했습니다.' : '');
     } catch {
       setNote('이미지 저장에 실패했습니다. 한 장 더 뽑아 다시 시도해 주세요.');
     }
@@ -94,6 +62,9 @@ export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats;
             <div className="r-sep" />
             <div className="r-row"><span>총 메시지</span><i /><b>{fmt(s.totalMessages)}</b></div>
             <div className="r-row"><span>ㅋ 사용량</span><i /><b>{fmt(s.totalK)}</b></div>
+            {s.busiestDay && <div className="r-row"><span>최다 발언일</span><i /><b>{MD(s.busiestDay.date)} {fmt(s.busiestDay.count)}개</b></div>}
+            {s.topWords[0] && <div className="r-row"><span>올해의 단어</span><i /><b>{short(s.topWords[0].word, 8)}</b></div>}
+            {grand && <div className="r-row"><span>대상</span><i /><b>{short(grand, 10)}</b></div>}
             {winners.map((a) => (
               <div className="r-row" key={a.id}><span>{a.title}</span><i /><b>{short(winnerLabel(a), 12)}</b></div>
             ))}
@@ -101,6 +72,12 @@ export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats;
             <div className="r-total">합계: 우정 1년치 (환불 불가)</div>
             <div className="r-sep" />
             <div className="r-center">감사합니다 또 오세요 ♥</div>
+            <div className="r-seal" aria-label={`${year}.12 ${room} 시상식 위원회 직인`}>
+              <span>{year}.12</span>
+              <b style={{ fontSize: `calc(var(--u) * ${[...room].length <= 4 ? 3.6 : [...room].length <= 7 ? 2.7 : 2.2}px)` }}>{short(room, 12)}</b>
+              <span>시상식 위원회</span>
+              <em>직인</em>
+            </div>
           </div>
         </div>
       </div>
@@ -114,7 +91,8 @@ export default function Ending({ s, room, onReplay, onRestart }: { s: ChatStats;
         >
           {phase === 'printing' ? '출력 중…' : phase === 'done' ? '한 장 더 뽑기' : '영수증 뽑기'}
         </button>
-        <button type="button" className="btn-ghost" onClick={onReplay}>다시 보기</button>
+        <button type="button" className="btn-ghost" onClick={onReplay}>{inMe ? '전체 시상식 보기' : '다시 보기'}</button>
+        {!inMe && <button type="button" className="btn-ghost" onClick={onPersonal}>나만의 결산 보기</button>}
       </div>
       <p className="end-note" role="status">{note}</p>
       <button type="button" className="end-link" onClick={(e) => { stop(e); onRestart(); }}>다른 파일 올리기</button>

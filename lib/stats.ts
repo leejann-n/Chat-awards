@@ -242,7 +242,10 @@ export function computeStats(all: ChatMessage[], opts: StatsOptions = {}): ChatS
   const streak = findStreak(msgs, senderIdx);
   const personas = buildPersonas(users, terms);
   const { speeches, candidates: speechCandidates } = pickSpeeches(msgs, awards);
-  const people = [...users].sort((a, b) => b.msgs - a.msgs || a.name.localeCompare(b.name)).slice(0, 60).map((u) => ({ name: u.name, msgs: u.msgs }));
+  const people = [...users].sort((a, b) => b.msgs - a.msgs || a.name.localeCompare(b.name)).slice(0, 60).map((u) => ({
+    name: u.name, msgs: u.msgs, k: u.k, photos: u.photos, emoticons: u.emoticons,
+    avgLen: u.textCount ? Math.round(u.textLen / u.textCount) : 0, hours: u.hours,
+  }));
   progress(0.97);
 
   const graph = buildGraph(users, rel, awards);
