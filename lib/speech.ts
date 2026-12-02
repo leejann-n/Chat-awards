@@ -23,7 +23,9 @@ function readable(text: string): boolean {
   return words / n >= 0.5; // "ㅋㅋㅋㅋ"나 기호만 있는 메시지는 소감으로 부적절
 }
 
-export function pickSpeeches(msgs: ChatMessage[], awards: Award[]): Record<string, Speech> {
+export const SPEECH_CANDIDATES = 8;
+
+export function pickSpeeches(msgs: ChatMessage[], awards: Award[]): { speeches: Record<string, Speech>; candidates: Record<string, Speech[]> } {
   const rules = new Map<string, Rule[]>(); // 화자 이름 → 적용할 규칙
   const addRule = (speaker: string, r: Rule) => rules.set(speaker, [...(rules.get(speaker) ?? []), r]);
   const gapPrev = (i: number) => (i > 0 ? msgs[i].timestamp.getTime() - msgs[i - 1].timestamp.getTime() : Infinity);
@@ -101,7 +103,8 @@ export function pickSpeeches(msgs: ChatMessage[], awards: Award[]): Record<strin
     }
   }
 
-  const best = new Map<string, { score: number; text: string; note: string }>();
+  // 상마다 점수 높은 순으로 후보를 모은다. 1위가 기본 소감, 후보 전체는 AI가 고를 때 쓴다.
+  const pool = new Map<string, { score: number; text: string; note: string }[]>();
   for (let i = 0; i < msgs.length; i++) {
     const m = msgs[i];
     if (m.type !== 'text') continue;
@@ -110,12 +113,20 @@ export function pickSpeeches(msgs: ChatMessage[], awards: Award[]): Record<strin
     for (const r of list) {
       const s = r.score(i);
       if (!s) continue;
-      const cur = best.get(r.awardId);
-      if (!cur || s.score > cur.score) best.set(r.awardId, { ...s, text: m.text.trim() });
+      const arr = pool.get(r.awardId) ?? [];
+      arr.push({ ...s, text: m.text.trim() });
+      pool.set(r.awardId, arr);
     }
   }
 
-  const out: Record<string, Speech> = {};
-  for (const [id, b] of best) out[id] = { text: b.text, note: b.note };
-  return out;
+  const speeches: Record<string, Speech> = {};
+  const candidates: Record<string, Speech[]> = {};
+  for (const [id, arr] of pool) {
+    arr.sort((a, b) => b.score - a.score);
+    const seen = new Set<string>();
+    const top = arr.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true))).slice(0, SPEECH_CANDIDATES);
+    candidates[id] = top.map(({ text, note }) => ({ text, note }));
+    speeches[id] = candidates[id][0];
+  }
+  return { speeches, candidates };
 }

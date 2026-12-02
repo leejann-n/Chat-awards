@@ -66,7 +66,7 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
         <label className="ai-opt">
           <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
           <span>
-            AI 심사 포함 <small>(대화 일부가 AI로 전송됩니다)</small>
+            AI 심사 포함 <small>(사건 날 메시지 · 사람별 샘플 · 명대사 후보 등 추린 일부만 AI로 전송됩니다. 전화번호·주소·계좌·욕설이 든 메시지는 제외하며, 결과는 이 브라우저에 7일간 저장됩니다)</small>
           </span>
         </label>
         )}
@@ -76,7 +76,7 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
         </button>
         {error && <p className="err" role="alert">{error}</p>}
       </section>
-      <div className="privacy">{AI_AVAILABLE ? 'AI 심사를 켜지 않으면 대화는 이 기기 밖으로 나가지 않습니다.' : '대화는 이 기기 안에서만 분석되고 어디에도 저장되지 않습니다.'}</div>
+      <div className="privacy">{AI_AVAILABLE ? 'AI 심사를 켜지 않으면 대화는 이 기기 밖으로 나가지 않습니다. 켜도 원문 전체는 보내지 않습니다.' : '대화는 이 기기 안에서만 분석되고 어디에도 저장되지 않습니다.'}</div>
     </div>
   );
 }

@@ -1,12 +1,12 @@
 // 화면 쪽 분석기: 가능하면 Web Worker로, 안 되면 같은 엔진을 메인 스레드에서 돌린다.
-import type { AiRequest } from './ai';
+import type { AiBundle } from './ai';
 import { createEngine, type Engine, type Progress } from './engine';
 import type { ChatStats } from './model';
 
 export interface Analyzer {
   analyze(text: string, onProgress: Progress): Promise<ChatStats | null>; // 대화가 없으면 null
   setYear(year: number, onProgress: Progress): Promise<ChatStats>;
-  aiRequest(): Promise<AiRequest | null>;
+  aiRequest(): Promise<AiBundle | null>;
   dispose(): void;
 }
 
@@ -88,7 +88,7 @@ export function createAnalyzer(): Analyzer {
       }
     },
     setYear: (year, onProgress) => (fallback ? fallback.setYear(year, onProgress) : call<ChatStats>({ type: 'year', year }, onProgress)),
-    aiRequest: () => (fallback ? fallback.aiRequest() : call<AiRequest | null>({ type: 'aiRequest' })),
+    aiRequest: () => (fallback ? fallback.aiRequest() : call<AiBundle | null>({ type: 'aiRequest' })),
     dispose() { worker.terminate(); },
   };
 }

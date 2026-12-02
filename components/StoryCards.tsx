@@ -2,6 +2,7 @@
 
 import type { ChatStats, EventDay, Graph, Persona, QuietSpell, Streak } from '@/lib/model';
 import { fmt, short } from '@/lib/copy';
+import type { AiEventTitle } from '@/lib/ai';
 
 const md = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -11,11 +12,13 @@ const clock = (d: Date) => {
 };
 
 /* ── 올해의 사건 ───────────────────────── */
-export function Events({ items }: { items: EventDay[] }) {
+export function Events({ items, ai }: { items: EventDay[]; ai?: { titles: Map<string, AiEventTitle>; loading: boolean } }) {
   return (
     <div className="screen card">
       <p className="serif gold-text rise" style={{ fontSize: '8cqw' }}>올해의 사건</p>
-      <p className="small dim rise" style={{ animationDelay: '0.2s' }}>평소보다 유독 시끄러웠던 날 TOP {items.length}</p>
+      <p className="small dim rise" style={{ animationDelay: '0.2s' }}>
+        {ai?.loading ? '사건 제목을 짓는 중…' : '평소보다 유독 시끄러웠던 날'} TOP {items.length}
+      </p>
       <ol className="events">
         {items.map((e, i) => (
           <li key={e.date} style={{ animationDelay: `${0.4 + i * 0.35}s` }}>
@@ -26,9 +29,16 @@ export function Events({ items }: { items: EventDay[] }) {
                 <span>{WEEK[new Date(`${e.date}T00:00:00`).getDay()]}요일</span>
                 <em>{fmt(e.count)}개 · 평소의 {e.ratio}배</em>
               </div>
-              <p className="ev-sub">
-                제일 많이 말한 사람 <b>{short(e.topSpeaker.name, 8)}</b> ({e.topSpeaker.count}개)
-              </p>
+              {ai?.titles.get(e.date) ? (
+                <>
+                  <p className={`ev-title serif${ai.titles.get(e.date)!.confident ? '' : ' plain'}`}>{ai.titles.get(e.date)!.title.replace(/^\s*\d+월\s*\d+일\s*[—–:-]\s*/, '')}</p>
+                  <p className="ev-sub">{ai.titles.get(e.date)!.summary}</p>
+                </>
+              ) : (
+                <p className="ev-sub">
+                  제일 많이 말한 사람 <b>{short(e.topSpeaker.name, 8)}</b> ({e.topSpeaker.count}개)
+                </p>
+              )}
               {e.words.length > 0 && (
                 <p className="ev-words">{e.words.map((w) => <i key={w}>#{short(w, 8)}</i>)}</p>
               )}

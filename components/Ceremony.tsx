@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { ChatStats } from '@/lib/model';
 import { AWARD_BY_ID } from '@/lib/awards';
-import { candidatesFor, creditsFor, grandPrize, roomLabel } from '@/lib/broadcast';
-import type { AiQuote, AiResult, AiTitle } from '@/lib/ai';
+import { candidatesFor, creditsFor, epithetFor, grandPrize, roomLabel } from '@/lib/broadcast';
+import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiQuote, type AiState } from '@/lib/ai';
 import { short } from '@/lib/copy';
 import * as sfx from '@/lib/sfx';
 import AwardCard, { type WonAward } from './AwardCard';
 import { Busiest, Heat, Opening, Words } from './StatCards';
 import { Credits, Curtain, Entrance, Interlude, creditsDuration, entranceDuration } from './Stage';
 import { Events, GraphCard, PersonaCard, Quiet, StreakCard } from './StoryCards';
-import { Quotes, Titles } from './AiCards';
+import { AiWait, PersonAward, Prophecy, Quotes } from './AiCards';
 import Grand from './Grand';
 import Ending from './Ending';
 
@@ -37,8 +37,9 @@ type Kind =
   | { k: 'award'; a: WonAward }
   | { k: 'graph' }
   | { k: 'persona'; i: number }
-  | { k: 'quotes'; items: AiQuote[]; offset: number }
-  | { k: 'titles'; items: AiTitle[] }
+  | { k: 'toast'; i: number }
+  | { k: 'quotes'; offset: number }
+  | { k: 'prophecy' }
   | { k: 'grand' }
   | { k: 'credits' }
   | { k: 'end' };
@@ -56,15 +57,22 @@ function autoMs(c: Card, ctx: { cands: number; credits: number }): number | null
     case 'grand': return 19000;
     case 'events': return 9500;
     case 'persona': return 8000;
+    case 'toast': return 7500;
+    case 'prophecy': return 11000;
     case 'credits': return (creditsDuration(ctx.credits) + 2) * 1000;
     case 'end': return null;
     default: return 6500;
   }
 }
 
-export default function Ceremony({ stats, ai, room, onRestart, onYear }: {
-  stats: ChatStats; ai: AiResult | null; room: string; onRestart: () => void; onYear: (y: number) => void;
+export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear }: {
+  stats: ChatStats; ai: AiState; room: string; onRestart: () => void; onYear: (y: number) => void;
 }) {
+  // AI가 고른 수상 소감이 오면 규칙 기반 소감 대신 쓴다 (후보 중에서만 고른 것)
+  const stats = useMemo(
+    () => (ai.data.speeches ? { ...baseStats, speeches: { ...baseStats.speeches, ...ai.data.speeches } } : baseStats),
+    [baseStats, ai.data.speeches],
+  );
   const cands = useMemo(() => candidatesFor(stats), [stats]);
   const grand = useMemo(() => grandPrize(stats), [stats]);
   const credits = useMemo(() => creditsFor(stats, grand?.winner.name), [stats, grand]);
@@ -103,26 +111,29 @@ export default function Ceremony({ stats, ai, room, onRestart, onYear }: {
       if (stats.graph) add('p4', { k: 'graph' });
     }
 
-    const hasAi = !!(ai?.quotes.length || ai?.titles.length);
-    if (stats.personas.length || hasAi) {
+    if (stats.personas.length) {
       interlude('p5');
-      stats.personas.forEach((_, i) => add('p5', { k: 'persona', i }));
-      // AI 카드는 결과가 있을 때만 들어간다 (키 없음·호출 실패 시 조용히 빠짐)
-      if (ai?.quotes.length) {
-        add('p5', { k: 'quotes', items: ai.quotes.slice(0, 3), offset: 0 });
-        if (ai.quotes.length > 3) add('p5', { k: 'quotes', items: ai.quotes.slice(3, 5), offset: 3 });
-      }
-      if (ai?.titles.length) add('p5', { k: 'titles', items: ai.titles });
+      stats.personas.forEach((_, i) => {
+        add('p5', { k: 'persona', i });
+        if (ai.on) add('p5', { k: 'toast', i }); // AI가 실패해도 기본 멘트로 대체
+      });
+    }
+    // 명대사: 결과가 오기 전엔 대기 카드, 실패하면 카드를 뺀다
+    if (ai.on && ai.status.quotes !== 'failed') {
+      const q = ai.data.quotes ?? [];
+      add('p5', { k: 'quotes', offset: 0 });
+      if (q.length > 3) add('p5', { k: 'quotes', offset: 3 });
     }
 
     if (grand) {
       interlude('grand');
       add('grand', { k: 'grand' });
     }
+    if (ai.on) add('credits', { k: 'prophecy' });
     add('credits', { k: 'credits' });
     add('credits', { k: 'end' });
     return list;
-  }, [stats, ai, cands, grand]);
+  }, [stats, ai.on, ai.status, ai.data.quotes, cands, grand]);
 
   const [idx, setIdx] = useState(0);
   const [sound, setSound] = useState(sfx.sfxOn());
@@ -169,6 +180,25 @@ export default function Ceremony({ stats, ai, room, onRestart, onYear }: {
   // 화면을 떠날 때 소리를 정리
   useEffect(() => () => sfx.silence(), []);
 
+  // AI 결과 → 화면용 데이터. 결과가 없거나 확실하지 않으면 통계 기반 기본 문구를 쓴다.
+  const eventTitles = useMemo(() => {
+    const m = new Map<string, AiEventTitle>();
+    for (const e of stats.events) m.set(e.date, ai.data.events?.find((x) => x.date === e.date) ?? fallbackEvent(e));
+    if (ai.status.events === 'loading') m.clear();
+    return m;
+  }, [stats.events, ai.data.events, ai.status.events]);
+  const personAward = (i: number): AiPerson => {
+    const name = stats.personas[i].name;
+    return ai.data.people?.find((x) => x.name === name) ?? fallbackPerson(name, epithetFor(stats, name));
+  };
+  const prophecies = useMemo<AiProphecy[]>(
+    () => stats.people.slice(0, 6).map((p, i) => {
+      const facts = stats.personas.find((x) => x.name === p.name);
+      const f = facts ? [facts.laugh.style, facts.chrono.label, facts.initiative?.label ?? ''] : [];
+      return ai.data.prophecy?.find((x) => x.name === p.name) ?? fallbackProphecy(p.name, f, i);
+    }),
+    [stats, ai.data.prophecy],
+  );
   const part = PARTS[card.part];
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const toggleAuto = () => setAuto((v) => !v);
@@ -234,13 +264,18 @@ export default function Ceremony({ stats, ai, room, onRestart, onYear }: {
       {card.k === 'heat' && <Heat key={idx} s={stats} />}
       {card.k === 'words' && <Words key={idx} s={stats} />}
       {card.k === 'streak' && stats.streak && <StreakCard key={idx} s={stats.streak} />}
-      {card.k === 'events' && <Events key={idx} items={stats.events} />}
+      {card.k === 'events' && <Events key={idx} items={stats.events} ai={ai.on ? { titles: eventTitles, loading: ai.status.events === 'loading' } : undefined} />}
       {card.k === 'quiet' && stats.quiet && <Quiet key={idx} q={stats.quiet} />}
       {card.k === 'award' && <AwardCard key={idx} a={card.a} stats={stats} skipRef={skipRef} />}
       {card.k === 'graph' && stats.graph && <GraphCard key={idx} g={stats.graph} />}
       {card.k === 'persona' && <PersonaCard key={idx} p={stats.personas[card.i]} stats={stats} />}
-      {card.k === 'quotes' && <Quotes key={idx} items={card.items} offset={card.offset} />}
-      {card.k === 'titles' && <Titles key={idx} items={card.items} />}
+      {card.k === 'toast' && <PersonAward key={idx} p={personAward(card.i)} guess={ai.status.people !== 'done'} />}
+      {card.k === 'quotes' && (ai.data.quotes
+        ? <Quotes key={idx} items={ai.data.quotes.slice(card.offset, card.offset ? 5 : 3)} offset={card.offset} />
+        : <AiWait key={idx} title="올해의 명대사" line="심사위원들이 후보 100개를 읽고 있습니다…" />)}
+      {card.k === 'prophecy' && (ai.status.prophecy === 'loading' && !ai.data.prophecy
+        ? <AiWait key={idx} title={`${stats.year + 1} 단톡방 예언`} line="점쟁이가 수정구슬을 닦는 중입니다…" />
+        : <Prophecy key={idx} year={stats.year + 1} items={prophecies} />)}
       {card.k === 'grand' && <Grand key={idx} stats={stats} skipRef={skipRef} />}
       {card.k === 'credits' && (
         <Credits key={idx} s={stats} room={room} rows={credits.rows} more={credits.more} grand={grand?.winner.name} onEnd={advance} />

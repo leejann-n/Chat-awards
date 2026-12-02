@@ -29,7 +29,7 @@ export function awardsWonBy(stats: ChatStats, name: string): Award[] {
 
 export interface Candidate { name: string; epithet: string; msgs: number }
 
-function epithetFor(stats: ChatStats, name: string): string {
+export function epithetFor(stats: ChatStats, name: string): string {
   // 1) 받은 상의 별명 (상 정의 순서대로, 관계 상은 제외)
   for (const def of AWARDS) {
     const a = stats.awards.find((x) => x.id === def.id);

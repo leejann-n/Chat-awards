@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatStats } from '@/lib/model';
 import { createAnalyzer, type Analyzer } from '@/lib/analyzer';
-import { fetchAiResult, type AiResult } from '@/lib/ai';
+import { AI_KINDS, aiOff, aiStart, resolveSpeeches, runAi, type AiPick, type AiBundle, type AiKind, type AiState, type AiStatus } from '@/lib/ai';
 import Landing from '@/components/Landing';
 import Loading from '@/components/Loading';
 import Ceremony from '@/components/Ceremony';
@@ -19,13 +19,32 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Home() {
   const [stage, setStage] = useState<Stage>('landing');
   const [stats, setStats] = useState<ChatStats | null>(null);
-  const [ai, setAi] = useState<AiResult | null>(null);
+  const [ai, setAi] = useState<AiState>(aiOff());
+  const stopAi = useRef<(() => void) | null>(null);
+  const wantsAiRef = useRef(false);
   const [error, setError] = useState('');
   const [room, setRoom] = useState('');
   const [progress, setProgress] = useState({ value: 0, label: '파일을 여는 중' });
   const analyzer = useRef<Analyzer | null>(null);
 
-  useEffect(() => () => analyzer.current?.dispose(), []);
+  useEffect(() => () => { stopAi.current?.(); analyzer.current?.dispose(); }, []);
+
+  // AI는 시상식을 막지 않는다: 분석이 끝나면 바로 시작하고, 결과는 오는 대로 반영한다.
+  async function startAi(a: Analyzer) {
+    stopAi.current?.();
+    stopAi.current = null;
+    const bundle: AiBundle | null = await a.aiRequest();
+    if (!bundle) { setAi(aiOff()); return; }
+    const kinds = AI_KINDS.filter((k) => bundle.reqs[k]);
+    setAi(aiStart(kinds));
+    stopAi.current = runAi(bundle, (kind: AiKind, status: AiStatus, data?: unknown) =>
+      setAi((s) => ({
+        ...s,
+        status: { ...s.status, [kind]: status },
+        data: status !== 'done' ? s.data : { ...s.data, [kind]: kind === 'speeches' ? resolveSpeeches(data as AiPick[], bundle.reqs.speeches) : data },
+      })),
+    );
+  }
 
   // 분석(파싱 + 통계)은 Web Worker 안에서만 한다. 서버로 나가는 것은 사용자가 AI 심사를 켠 경우의 추린 표본뿐이다.
   async function run(getText: () => Promise<string>, wantsAi: boolean) {
@@ -42,19 +61,14 @@ export default function Home() {
       if (!result) {
         throw new Error('대화를 찾지 못했습니다. 카카오톡의 대화 내보내기로 저장한 .txt 파일인지 확인해 주세요.');
       }
-      // AI 심사는 켠 경우에만, 대화 원문이 아니라 추린 표본만 보낸다. 실패하면 null → AI 카드만 빠진다.
-      let aiResult: AiResult | null = null;
-      if (useAi) {
-        setProgress({ value: 1, label: 'AI 심사위원이 심사하는 중' });
-        const req = await a.aiRequest();
-        aiResult = req ? await fetchAiResult(req) : null;
-      } else {
-        setProgress({ value: 1, label: '시상식을 준비하는 중' });
-      }
+      setProgress({ value: 1, label: '시상식을 준비하는 중' });
       await sleep(Math.max(0, MIN_LOADING_MS - (Date.now() - started)));
-      setAi(aiResult);
+      wantsAiRef.current = useAi;
+      setAi(aiOff());
       setStats(result);
       setStage('show');
+      // AI 심사는 켠 경우에만, 대화 원문이 아니라 용도별로 추린 일부만 보낸다.
+      if (useAi) void startAi(a);
     } catch (e) {
       setStage('landing');
       setError(e instanceof Error ? e.message : '파일을 읽지 못했습니다. 다시 시도해 주세요.');
@@ -66,8 +80,10 @@ export default function Home() {
     if (!analyzer.current || !stats || year === stats.year) return;
     try {
       const next = await analyzer.current.setYear(year, () => {});
-      setAi(null);
       setStats(next);
+      setAi(aiOff());
+      stopAi.current?.();
+      if (wantsAiRef.current) void startAi(analyzer.current);
     } catch {
       /* 실패하면 지금 화면을 그대로 둔다 */
     }
@@ -87,7 +103,7 @@ export default function Home() {
         )}
         {stage === 'loading' && <Loading value={progress.value} label={progress.label} />}
         {stage === 'show' && stats && (
-          <Ceremony stats={stats} ai={ai} room={room} onRestart={() => setStage('landing')} onYear={pickYear} />
+          <Ceremony stats={stats} ai={ai} room={room} onRestart={() => { stopAi.current?.(); setAi(aiOff()); setStage('landing'); }} onYear={pickYear} />
         )}
       </div>
     </main>

@@ -81,6 +81,7 @@ export interface ChatStats {
   graph: Graph | null;
   personas: Persona[];
   speeches: Record<string, Speech>; // 상 id → 수상 소감
+  speechCandidates: Record<string, Speech[]>; // 상 id → 소감 후보 (AI가 고를 때 쓴다)
   people: { name: string; msgs: number }[]; // 메시지 많은 순 (최대 60명)
 }
 

@@ -241,7 +241,7 @@ export function computeStats(all: ChatMessage[], opts: StatsOptions = {}): ChatS
   const quiet = findQuiet(perDay);
   const streak = findStreak(msgs, senderIdx);
   const personas = buildPersonas(users, terms);
-  const speeches = pickSpeeches(msgs, awards);
+  const { speeches, candidates: speechCandidates } = pickSpeeches(msgs, awards);
   const people = [...users].sort((a, b) => b.msgs - a.msgs || a.name.localeCompare(b.name)).slice(0, 60).map((u) => ({ name: u.name, msgs: u.msgs }));
   progress(0.97);
 
@@ -266,6 +266,7 @@ export function computeStats(all: ChatMessage[], opts: StatsOptions = {}): ChatS
     graph,
     personas,
     speeches,
+    speechCandidates,
     people,
   };
 }

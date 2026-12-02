@@ -1,5 +1,5 @@
 // 분석 엔진: 파싱 → 통계. Web Worker 안에서도, (워커를 못 쓰는 환경에서) 메인 스레드에서도 같은 코드가 돈다.
-import { buildAiRequest, type AiRequest } from './ai';
+import { buildAiBundle, type AiBundle } from './ai';
 import { parseKakao, type ChatMessage } from './parser';
 import { computeStats, defaultYear, yearCounts } from './stats';
 import type { ChatStats } from './model';
@@ -10,7 +10,7 @@ export interface Engine {
   /** 텍스트를 읽어 파싱만 한다. 대화가 없으면 stats()를 부르기 전에 count가 0이다. */
   load(text: string, onProgress: Progress): { count: number };
   stats(year: number | undefined, onProgress: Progress): ChatStats;
-  aiRequest(stats: ChatStats): AiRequest;
+  aiRequest(stats: ChatStats): AiBundle;
 }
 
 const PARSE_SHARE = 0.4; // 진행률에서 파싱이 차지하는 비중
@@ -30,7 +30,7 @@ export function createEngine(): Engine {
       });
     },
     aiRequest(stats) {
-      return buildAiRequest(messages.filter((m) => m.timestamp.getFullYear() === stats.year), stats);
+      return buildAiBundle(messages, stats);
     },
   };
 }
