@@ -1,36 +1,139 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 단톡방 대상 시상식
 
-## Getting Started
+카카오톡 단톡방 대화 파일(`.txt`)을 올리면, 올해의 대화를 분석해 **시상식 생중계** 형식으로 수상자를 발표해 주는 웹앱입니다.
+화면은 실제 스마트폰 모양의 프레임 안에서 진행되고, 프레임 바깥은 시상식 무대입니다.
 
-First, run the development server:
+> **개인정보 원칙** — 분석은 전부 브라우저 안(Web Worker)에서 이루어집니다. 대화 원문은 서버로 전송하거나 저장하지 않으며, 콘솔에도 출력하지 않습니다.
+> AI 심사는 사용자가 직접 체크했을 때만 동작하고, 그때도 원문 전체가 아니라 추려낸 일부만 보냅니다.
+
+---
+
+## 주요 기능
+
+### 시상식 진행 순서
+오프닝(커튼) → 후보 입장 → 1부 올해의 기록 → 2부 올해의 사건 → 3부 부문별 시상 → 4부 관계 부문 → 대상 → 엔딩 크레딧 → 영수증
+
+- 부문마다 후보 3명을 스포트라이트로 소개한 뒤 수상자를 발표하고, 수상 소감으로 그 사람의 실제 메시지를 보여줍니다.
+- **중계 모드**를 켜면 탭하지 않아도 자동으로 진행됩니다.
+- 효과음(박수, 드럼롤, 팡파르 등)은 직접 합성하며 **기본은 꺼짐**입니다.
+
+### 폰 프레임과 무대 (데스크톱)
+- 금속 베젤, 유리 반사, 상태바(23:59·신호·와이파이·배터리), 다이내믹 아일랜드가 있는 폰 프레임.
+  - 아일랜드는 평소 `LIVE · 현재 부`를 보여주고, 수상자 발표 순간에는 넓어지며 `🏆 수상자 발표!`를 띄웁니다.
+  - 배터리는 시상식이 진행될수록 줄어듭니다.
+- 프레임 바깥은 벨벳 커튼, 레드카펫, 관객 실루엣, 천장 조명, 눈, 보케로 꾸민 무대이고, 수상자 발표 때 관객석에서 카메라 플래시가 터집니다. 무대 조명 색은 현재 부의 테마색을 따릅니다.
+- **모바일 기기에서는 프레임 없이 화면이 가득 찹니다.**
+
+### 폰 버튼
+
+| 동작 | 마우스·터치 | 키보드 |
+| --- | --- | --- |
+| 음량 올리기 / 내리기 (0~100%, 5단계) | 왼쪽 버튼 | `↑` / `↓` |
+| 전원 (끄기 → 다시 켜면 잠금화면) | 오른쪽 버튼 | `P` |
+| 스크린샷 (현재 카드를 PNG로 저장) | 전원 + 음량↓를 0.5초 안에 | `S` |
+
+음량 버튼은 화면의 🔈 토글과 같은 상태를 공유합니다. 처음 방문하면 버튼 위치를 알려 주는 말풍선이 한 번 나옵니다.
+
+### 잠금화면 오프닝
+파일을 올리면 시상식 전에 잠금화면이 나옵니다. 알림에는 실제 대화 데이터(가장 많이 말한 사람의 메시지, 후보 수, 가장 시끄러웠던 날)가 들어갑니다. 하단 **"밀어서 시상식 입장"** 을 밀거나 Enter 키를 누르면 입장합니다.
+
+### 부마다 다른 배경 테마
+오프닝 버건디 / 1부 짙은 남색 + 데이터 격자 / 2부 세피아 신문 책상(호외 레이아웃) / 3부 레드카펫 + 금빛 스포트라이트 / 4부 핑크-보라 노을 / 대상 금빛 + 불꽃놀이 / 엔딩 필름 입자. 부가 바뀔 때는 조명이 꺼졌다 켜지며 전환됩니다.
+
+### 공유
+- 모든 카드는 **"카드 저장"** 으로 1080×1920 PNG로 저장할 수 있습니다. 모바일에서는 공유 시트(Web Share), 미지원 환경에서는 파일 저장입니다.
+- **나만의 결산**: 내가 받은 상과 기록만 모아 보여 주는 개인 결산 카드.
+- **영수증**: 전체 요약과 `○○방 시상식 위원회` 직인이 찍힌 이미지.
+
+### AI 심사 (선택)
+시작 화면에서 체크했을 때만 켜지며, 실패하면 자동으로 기본 문구를 씁니다.
+
+1. **올해의 사건 제목**: 가장 시끄러웠던 날 TOP5의 메시지(최대 60개)로 제목과 한 줄 요약 생성
+2. **개인 칭호와 시상 멘트**: 통계·말버릇·메시지로 칭호와 시상 멘트 생성
+3. **올해의 명대사**: 후보 100개 중 TOP5와 심사평 (욕설·개인정보 제외)
+4. **내년 예언**: 엔딩 직전 "단톡방 예언" (사람별 한 줄, 확률)
+
+전화번호·주소·계좌·욕설이 든 메시지는 전송 대상에서 제외합니다. 같은 파일의 결과는 이 브라우저에 7일간 저장해 다시 호출하지 않습니다.
+
+### 접근성
+- `prefers-reduced-motion`이 켜져 있으면 눈, 조명 이동, 플래시, 배경 애니메이션이 꺼집니다.
+- 어느 테마에서도 글자 대비가 충분하도록 배경 밝기를 눌렀습니다.
+
+---
+
+## 사용 방법
+
+1. 카카오톡 단톡방에서 **대화 내보내기**로 `.txt` 파일을 저장합니다. (한국어 로케일 형식을 지원합니다)
+2. 앱을 열고 단톡방 이름을 입력한 뒤 파일을 올립니다. 파일이 없으면 **"샘플로 체험하기"** 를 누르세요.
+3. 잠금화면에서 밀어서 입장하고, 화면을 탭하며 진행합니다. (왼쪽 30% 탭 = 이전, 나머지 = 다음 / `←` `→` 키)
+
+**알려진 제한**
+- 영어 로케일로 내보낸 파일은 지원하지 않습니다.
+- 이름에 ` : `(공백-콜론-공백)가 들어간 참여자는 인식하지 못합니다.
+
+---
+
+## 개발
+
+### 요구 사항
+Node.js 20 이상, npm
+
+### 실행
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # 개발 서버 http://localhost:3000
+npm run build        # 프로덕션 빌드
+npm start            # 빌드 결과 실행
+npm test             # 단위 테스트 (vitest)
+npm run lint         # 린트
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 단독 실행 HTML
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run build:standalone
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`dist/kakao-recap.html` 한 파일이 만들어집니다. 서버 없이 브라우저에서 더블클릭으로 열 수 있고, AI 기능은 포함되지 않습니다.
 
-## Learn More
+### AI 기능 켜기
+서버에 Anthropic API 키를 환경변수로 설정합니다. 키가 없으면 AI 심사는 기본 문구로 동작합니다.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# .env.local
+ANTHROPIC_API_KEY=sk-ant-...
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 기술 스택
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 + 직접 작성한 CSS(컨테이너 쿼리 단위 `cqw`) · Web Worker · Web Audio API · html-to-image · `@anthropic-ai/sdk` · vitest
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 폴더 구조
 
-## Deploy on Vercel
+```
+app/                 페이지, 전역 CSS, AI 라우트(app/api/ai)
+components/          시상식 화면
+  Device.tsx           폰 프레임·버튼·상태바·다이내믹 아일랜드
+  Lock.tsx             잠금화면
+  StageBackdrop.tsx    폰 바깥 무대
+  ThemeBg.tsx          부별 배경 테마
+  Ceremony.tsx         시상식 진행 총괄
+  AwardCard / Grand / Stage / Nominees ...  수상 연출 카드
+lib/                 분석·데이터 로직
+  parser.ts            카톡 txt 파싱
+  analyzer.ts, analyze.worker.ts, stats.ts  통계 계산 (Web Worker)
+  awards.ts, broadcast.ts, personal.ts      상·후보·방송 구성
+  ai*.ts               AI 호출, 안전 필터, 스키마, 캐시
+  sfx.ts               효과음 합성 + 음량
+  device.ts            폰 상태 저장소(전원·음량·테마·아일랜드)
+  share.ts             PNG 저장/공유
+scripts/             단독 HTML 빌드, 샘플 생성
+tests/               파서·통계·AI·개인 결산 테스트
+public/sample.txt    체험용 샘플 대화(가상 데이터)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 배포
+
+Vercel 등 Next.js를 지원하는 곳에 배포합니다. AI 기능을 쓰려면 배포 환경에 `ANTHROPIC_API_KEY`를 설정하세요. 서버가 필요 없는 용도라면 `dist/kakao-recap.html`만 공유해도 됩니다.
