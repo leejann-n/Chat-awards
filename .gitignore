@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 실제 대화 파일(카카오톡 내보내기 .txt)은 절대 올리지 않는다. 체험용 가상 샘플만 예외.
+*.txt
+!/public/sample.txt
+!/robots.txt
+KakaoTalk*
+카카오톡*
+
+!.env.example

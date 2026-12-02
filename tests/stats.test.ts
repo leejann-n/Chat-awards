@@ -5,9 +5,8 @@ import { computeStats, defaultYear, yearCounts } from '../lib/stats';
 import { createEngine } from '../lib/engine';
 
 // "YYYY-MM-DD HH:MM[:SS]" → 메시지
-let clock = 0;
 const msg = (sender: string, at: string, text = '안녕하세요 반갑습니다', type: ChatMessage['type'] = 'text'): ChatMessage => ({
-  sender, text, type, timestamp: new Date(at.replace(' ', 'T') + (at.length === 16 ? ':00' : '') + (clock = 0, '')),
+  sender, text, type, timestamp: new Date(at.replace(' ', 'T') + (at.length === 16 ? ':00' : '') + ''),
 });
 const at = (day: number, h: number, m = 0, s = 0, month = 3, year = 2026) =>
   `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;

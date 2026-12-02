@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props {
   error: string;
@@ -10,12 +10,24 @@ interface Props {
   onRoom: (v: string) => void;
 }
 
-const AI_AVAILABLE = process.env.NEXT_PUBLIC_STANDALONE !== '1'; // 단독 실행 HTML에는 AI 심사 서버가 없다
+const STANDALONE = process.env.NEXT_PUBLIC_STANDALONE === '1'; // 단독 실행 HTML에는 AI 심사 서버가 없다
 
 export default function Landing({ error, onFile, onSample, room, onRoom }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [useAi, setUseAi] = useState(false); // 기본값은 꺼짐: 켜야만 대화 일부가 전송된다
+  // 서버가 AI를 쓸 수 있을 때만(AI_ENABLED, API 키) 체크박스를 보여 준다. 확인 전에는 숨긴다.
+  const [serverAi, setServerAi] = useState(false);
+  useEffect(() => {
+    if (STANDALONE) return;
+    let live = true;
+    fetch('/api/ai', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { enabled?: boolean } | null) => { if (live) setServerAi(j?.enabled === true); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const AI_AVAILABLE = !STANDALONE && serverAi;
 
   return (
     <div className="screen" style={{ justifyContent: 'flex-start' }}>
@@ -44,7 +56,7 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
             e.preventDefault();
             setOver(false);
             const f = e.dataTransfer.files?.[0];
-            if (f) onFile(f, useAi);
+            if (f) onFile(f, AI_AVAILABLE && useAi);
           }}
         >
           <b>카톡 대화 파일(.txt)을 여기에 놓으세요</b>
@@ -57,10 +69,12 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) onFile(f, useAi);
+            if (f) onFile(f, AI_AVAILABLE && useAi);
             e.target.value = '';
           }}
         />
+
+        <p className="safe-note"><span aria-hidden>🔒</span> 대화는 브라우저에서만 분석되며 서버에 저장되지 않아요</p>
 
         {AI_AVAILABLE && (
         <label className="ai-opt">
@@ -71,7 +85,7 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
         </label>
         )}
 
-        <button type="button" className="btn-ghost" onClick={() => onSample(useAi)}>
+        <button type="button" className="btn-ghost" onClick={() => onSample(AI_AVAILABLE && useAi)}>
           샘플로 체험하기
         </button>
         {error && <p className="err" role="alert">{error}</p>}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { ChatStats } from '@/lib/model';
 import { AWARD_BY_ID } from '@/lib/awards';
 import { candidatesFor, creditsFor, epithetFor, grandPrize, roomLabel } from '@/lib/broadcast';
-import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiQuote, type AiState } from '@/lib/ai';
+import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiState } from '@/lib/ai';
 import { short } from '@/lib/copy';
 import * as sfx from '@/lib/sfx';
 import { device, effectiveSound, setShotHandler, useDevice, type ThemePart } from '@/lib/device';

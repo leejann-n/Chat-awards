@@ -248,6 +248,8 @@ export function clearAiCache() {
 }
 
 /* ── 호출 ───────────────────────────────────────────── */
+let runId = ''; // 시상식 한 번 = 하루 사용 1회 (서버가 이 값의 개수를 센다)
+const newRunId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `r${Date.now()}${Math.random().toString(36).slice(2)}`);
 async function callKind(kind: AiKind, payload: unknown, signal: AbortSignal): Promise<unknown | null> {
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
@@ -257,7 +259,7 @@ async function callKind(kind: AiKind, payload: unknown, signal: AbortSignal): Pr
     const res = await fetch('/api/ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, payload }),
+      body: JSON.stringify({ kind, payload, run: runId }),
       signal: ctrl.signal,
     });
     if (!res.ok) return null;
@@ -276,6 +278,7 @@ const nonEmpty = (d: unknown) => Array.isArray(d) && d.length > 0;
 /** 5가지를 동시에 호출하고, 하나가 끝날 때마다 onUpdate로 알린다. 반환값은 취소 함수. */
 export function runAi(bundle: AiBundle, onUpdate: (kind: AiKind, status: AiStatus, data?: unknown) => void): () => void {
   const ctrl = new AbortController();
+  runId = newRunId();
   for (const kind of AI_KINDS) {
     const payload = bundle.reqs[kind];
     if (!payload) continue;

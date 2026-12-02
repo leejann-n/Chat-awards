@@ -887,3 +887,5 @@ button { font-family: inherit; cursor: pointer; }
 .lk-icon { width: 8.6cqw; height: 8.6cqw; }
 .lk-title { font-size: 3.4cqw; }
 .lk-text { font-size: 3.1cqw; }
+
+.invite .safe-note { margin: 2.4cqw 0 0; padding: 1.8cqw 2.6cqw; border-radius: 2cqw; background: rgba(90, 15, 36, 0.08); font-size: 3.3cqw; line-height: 1.45; font-weight: 700; color: #5a0f24; text-align: center; }
