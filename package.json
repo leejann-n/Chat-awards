@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@vercel/analytics": "^2.0.1",
     "html-to-image": "^1.11.13",
     "next": "16.4.6",
     "react": "19.3.0",

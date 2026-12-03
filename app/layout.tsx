@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 
 // 링크 미리보기(OG)의 이미지 주소를 절대 주소로 만들기 위한 기준 주소. Vercel에서는 프로젝트 도메인을 자동으로 쓴다.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
@@ -29,7 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;900&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Gothic+Coding:wght@400;700&family=Playfair+Display:wght@700;900&display=swap"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* 방문·기능 사용 통계만 센다. 대화 내용은 어떤 이벤트에도 넣지 않는다 (lib/analytics.ts) */}
+        {process.env.VERCEL ? <Analytics /> : null}
+      </body>
     </html>
   );
 }

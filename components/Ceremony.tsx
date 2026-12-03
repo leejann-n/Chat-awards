@@ -7,6 +7,7 @@ import { candidatesFor, creditsFor, epithetFor, grandPrize, roomLabel } from '@/
 import { fallbackEvent, fallbackPerson, fallbackProphecy, type AiEventTitle, type AiPerson, type AiProphecy, type AiState } from '@/lib/ai';
 import { short } from '@/lib/copy';
 import * as sfx from '@/lib/sfx';
+import { track } from '@/lib/analytics';
 import { device, effectiveSound, setShotHandler, useDevice, type ThemePart } from '@/lib/device';
 import { meFor } from '@/lib/personal';
 import { renderStoryPng, shareOrSave } from '@/lib/share';
@@ -262,6 +263,7 @@ export default function Ceremony({ stats: baseStats, ai, room, onRestart, onYear
       const blob = await renderStoryPng(phone, { exclude: '.bars, .hud, .tap-hint, .confetti, .fireworks, .save-note, .statusbar, .island, .vol, .glare, .shot-flash, .shot-thumb', snapRoot: phone });
       const r = await shareOrSave(blob, `${stats.year}-시상식-${String(idx + 1).padStart(2, '0')}.png`, `${stats.year} ${roomLabel(room)} 시상식`);
       flash(r === 'shared' ? '공유했어요' : r === 'saved' ? '이미지로 저장했어요' : '');
+      track('card_saved', { part: card.part });
       return blob;
     } catch {
       flash('이미지 저장에 실패했어요. 다시 시도해 주세요.');

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import ExportGuide from './ExportGuide';
+import { track } from '@/lib/analytics';
 
 interface Props {
   error: string;
@@ -15,6 +17,7 @@ const STANDALONE = process.env.NEXT_PUBLIC_STANDALONE === '1'; // 단독 실행 
 export default function Landing({ error, onFile, onSample, room, onRoom }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [guide, setGuide] = useState(false);
   const [useAi, setUseAi] = useState(false); // 기본값은 꺼짐: 켜야만 대화 일부가 전송된다
   // 서버가 AI를 쓸 수 있을 때만(AI_ENABLED, API 키) 체크박스를 보여 준다. 확인 전에는 숨긴다.
   const [serverAi, setServerAi] = useState(false);
@@ -74,6 +77,10 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
           }}
         />
 
+        <button type="button" className="guide-link" onClick={() => { track('guide_opened'); setGuide(true); }}>
+          <span aria-hidden>📖</span> 카톡 대화 내보내기 방법
+        </button>
+
         <p className="safe-note"><span aria-hidden>🔒</span> 대화는 브라우저에서만 분석되며 서버에 저장되지 않아요</p>
 
         {AI_AVAILABLE && (
@@ -90,6 +97,7 @@ export default function Landing({ error, onFile, onSample, room, onRoom }: Props
         </button>
         {error && <p className="err" role="alert">{error}</p>}
       </section>
+      {guide && <ExportGuide onClose={() => setGuide(false)} />}
       <div className="privacy">{AI_AVAILABLE ? 'AI 심사를 켜지 않으면 대화는 이 기기 밖으로 나가지 않습니다. 켜도 원문 전체는 보내지 않습니다.' : '대화는 이 기기 안에서만 분석되고 어디에도 저장되지 않습니다.'}</div>
     </div>
   );

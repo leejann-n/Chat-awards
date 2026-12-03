@@ -889,3 +889,50 @@ button { font-family: inherit; cursor: pointer; }
 .lk-text { font-size: 3.1cqw; }
 
 .invite .safe-note { margin: 2.4cqw 0 0; padding: 1.8cqw 2.6cqw; border-radius: 2cqw; background: rgba(90, 15, 36, 0.08); font-size: 3.3cqw; line-height: 1.45; font-weight: 700; color: #5a0f24; text-align: center; }
+
+/* ── 엔딩: 다음 행동 ── */
+.end-actions.end-next { margin-top: 2.2cqw; }
+.btn-next { margin: 0; padding: 3cqw 5cqw; border-radius: 99px; font-size: 3.7cqw; font-weight: 700; border: 0; color: #3a0b19; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: 0 1.2cqw 4cqw rgba(217, 178, 90, 0.35); }
+.btn-next.alt { color: var(--gold-hi); background: rgba(217, 178, 90, 0.14); border: 1px solid var(--gold); box-shadow: none; }
+
+/* ── 카톡 대화 내보내기 안내 (아래에서 올라오는 시트) ── */
+.guide-link { display: block; margin: 2.6cqw auto 0; padding: 1.4cqw 3cqw; background: none; border: 0; border-bottom: 1px solid rgba(90, 15, 36, 0.35); color: #5a0f24; font-size: 3.5cqw; font-weight: 700; }
+.guide { position: absolute; inset: 0; z-index: 25; display: flex; align-items: flex-end; background: rgba(8, 2, 5, 0.62); animation: fadein 0.25s both; text-align: left; cursor: default; }
+.guide-sheet { width: 100%; max-height: 88%; display: flex; flex-direction: column; padding: 2.4cqw 5.5cqw 6cqw; border-radius: 6cqw 6cqw 0 0; background: linear-gradient(170deg, #fbf2de, #efdfbd); color: #3a0b19; box-shadow: 0 -3cqw 10cqw rgba(0, 0, 0, 0.5); animation: sheet-up 0.38s cubic-bezier(0.2, 1, 0.3, 1) both; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.guide-grip { align-self: center; width: 11cqw; height: 1.2cqw; border-radius: 99px; background: rgba(90, 15, 36, 0.28); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; margin: 3cqw 0 3cqw; }
+.guide-head h2 { margin: 0; font-size: 6cqw; font-weight: 900; color: #5a0f24; }
+.guide-x { width: 9cqw; height: 9cqw; border-radius: 50%; border: 0; background: rgba(90, 15, 36, 0.1); color: #5a0f24; font-size: 4cqw; }
+.guide-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4cqw; padding: 1.2cqw; border-radius: 99px; background: rgba(90, 15, 36, 0.1); }
+.guide-tabs button { padding: 2.4cqw 0; border: 0; border-radius: 99px; background: none; font-size: 3.7cqw; font-weight: 700; color: #6a3a42; }
+.guide-tabs button.on { background: #5a0f24; color: var(--gold-hi); box-shadow: 0 0.8cqw 2.4cqw rgba(90, 15, 36, 0.35); }
+.guide-body { overflow-y: auto; margin-top: 3.4cqw; padding-right: 1cqw; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3cqw; }
+.guide-steps li { display: grid; grid-template-columns: 7.4cqw minmax(0, 1fr); gap: 3cqw; align-items: start; }
+.guide-no { width: 7.4cqw; height: 7.4cqw; border-radius: 50%; display: grid; place-items: center; background: #7a1830; color: var(--gold-hi); font-size: 3.6cqw; font-weight: 700; }
+.guide-steps p { margin: 0.8cqw 0 0; font-size: 3.9cqw; line-height: 1.55; word-break: keep-all; }
+.guide-steps small { display: block; margin-top: 1cqw; font-size: 3.3cqw; line-height: 1.5; color: #8a1f2f; font-weight: 700; word-break: keep-all; }
+.guide-tip { margin: 4cqw 0 0; padding: 3cqw; border-radius: 2.4cqw; background: rgba(90, 15, 36, 0.08); font-size: 3.3cqw; line-height: 1.55; color: #5a3a40; word-break: keep-all; }
+.guide-ok { margin: 4cqw 0 0; width: 100%; }
+
+/* ── 파싱 실패 리포트 ── */
+.report { padding: calc(var(--sb) + 6cqw) 5cqw 5cqw; overflow-y: auto; }
+.rp-card { width: 100%; margin: 0 auto; padding: 5.5cqw 5cqw 5cqw; border-radius: 2cqw; text-align: left; background: linear-gradient(160deg, #fbf2de, #efdfbd); color: #3a0b19; box-shadow: 0 3cqw 8cqw rgba(0, 0, 0, 0.55); }
+.rp-card h1 { margin: 0; font-size: 7cqw; font-weight: 900; color: #5a0f24; }
+.rp-reason { margin: 2.4cqw 0 0; font-size: 3.7cqw; line-height: 1.6; word-break: keep-all; }
+.rp-q { margin: 4cqw 0 1.6cqw; font-size: 3.5cqw; font-weight: 700; }
+.rp-devices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqw; }
+.rp-devices button { padding: 2.4cqw 0; border-radius: 2cqw; border: 1px solid rgba(90, 15, 36, 0.35); background: rgba(255, 255, 255, 0.55); font-size: 3.4cqw; font-weight: 700; color: #5a0f24; }
+.rp-devices button.on { background: #5a0f24; color: var(--gold-hi); border-color: #5a0f24; }
+.rp-safe { margin: 3.4cqw 0 1.6cqw; font-size: 3.3cqw; font-weight: 700; color: #5a3a40; }
+.rp-pre { margin: 0; padding: 3cqw; max-height: 62cqw; overflow: auto; border-radius: 1.8cqw; background: #2a0d14; color: #f3e6c6; font-family: 'Nanum Gothic Coding', ui-monospace, monospace; font-size: 2.9cqw; line-height: 1.55; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; cursor: text; }
+.rp-actions { display: flex; gap: 2cqw; margin-top: 3.4cqw; }
+.rp-actions .btn-gold, .rp-actions .btn-ghost { flex: 1; margin: 0; padding: 3cqw 2cqw; font-size: 3.6cqw; text-align: center; text-decoration: none; display: block; width: auto; }
+.rp-actions .btn-ghost { border-color: #7a1830; color: #5a0f24; }
+.rp-status { margin: 2cqw 0 0; min-height: 4.4cqw; font-size: 3.2cqw; color: #8a1f2f; }
+.rp-links { display: flex; justify-content: space-between; margin-top: 1cqw; }
+.rp-links button { background: none; border: 0; padding: 1cqw 0; font-size: 3.4cqw; color: #5a0f24; text-decoration: underline; }
+
+/* 이미지로 저장할 때는 폰의 둥근 모서리를 빼고 사각형으로 */
+.phone.snap, .phone.snap .panel { border-radius: 0 !important; }
