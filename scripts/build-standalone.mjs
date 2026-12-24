@@ -14,6 +14,7 @@ const common = {
   define: {
     'process.env.NODE_ENV': '"production"',
     'process.env.NEXT_PUBLIC_STANDALONE': '"1"',
+    'process.env.NEXT_PUBLIC_SITE_URL': '""', // 브라우저에는 process가 없어 치환하지 않으면 시작하자마자 멈춘다
     'import.meta.url': '"file:///standalone/"',
   },
   logLevel: 'error',
